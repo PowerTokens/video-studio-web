@@ -10,11 +10,15 @@ If the web or desktop app is useful, please star [video-studio](https://github.c
 
 Get an API key: https://powertokens.ai/api-keys?utm_source=github&utm_medium=readme&utm_campaign=video-studio-web
 
+To point Cursor, Claude Code, OpenCode, or Cherry Studio at the same API, see the [client cookbook](https://github.com/PowerTokens/client-cookbook).
+
 网页版（Video Studio **1.21** 配套，支持 **Wan · Seedance · Kling 等**）已发布在上面的地址。桌面版（Windows、未签名的 Apple Silicon Mac Beta、对话、AI 构思、批量、模型对比、分镜、接上一段、应用内充值）见 [PowerTokens/video-studio](https://github.com/PowerTokens/video-studio)。
 
 如果网页版或桌面版对你有用，欢迎给 [video-studio](https://github.com/PowerTokens/video-studio) 点星，并关注 [@PowerTokens](https://github.com/PowerTokens)。
 
 获取 API Key：https://powertokens.ai/zh-Hans/api-keys?utm_source=github&utm_medium=readme&utm_campaign=video-studio-web
+
+把 Cursor、Claude Code、OpenCode 或 Cherry Studio 接到同一套 API，见 [client cookbook](https://github.com/PowerTokens/client-cookbook)。
 
 ## Try it
 
