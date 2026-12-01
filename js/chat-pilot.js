@@ -1235,6 +1235,19 @@
     if (!mount) return;
     var actions = el('div', 'chat-fallback-actions');
 
+    var category = root.VSModels.category(opts.http, { message: detail });
+    if (category === 'AUTH' || category === 'QUOTA' || isBillingQuotaFailure(detail, opts.http)) {
+      var auth = category === 'AUTH';
+      var action = el('button', 'btn btn-accent', t(auth ? 'relogin_btn' : 'topup_btn'));
+      action.type = 'button';
+      action.setAttribute('data-i18n', auth ? 'relogin_btn' : 'topup_btn');
+      action.addEventListener('click', function () {
+        if (auth) { saveBridgeDraft(); if (deps.promptLogin) deps.promptLogin(); }
+        else if (deps.openPayment) deps.openPayment();
+      });
+      actions.appendChild(action);
+    }
+
     var retry = el('button', 'btn btn-accent', t('chat_retry'));
     retry.type = 'button';
     retry.setAttribute('data-i18n', 'chat_retry');

@@ -202,6 +202,7 @@ VSI18n.register('es', {
   credits_btn: "Créditos · Recargar",
   credits_balance: "Créditos %s · Recargar",
   billing_url: "https://powertokens.ai/billing",
+  relogin_btn: "Volver a iniciar sesión",
   topup_btn: "Recargar",
   spend_line: "Unos $%s estimados en %d tareas de este dispositivo—se cobra según esta estimación, sin margen.",
   spend_reset: "Poner a cero",

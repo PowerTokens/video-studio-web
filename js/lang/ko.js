@@ -204,6 +204,7 @@ VSI18n.register('ko', {
   credits_btn: "크레딧 · 충전",
   credits_balance: "크레딧 %s · 충전",
   billing_url: "https://powertokens.ai/billing",
+  relogin_btn: "다시 로그인",
   topup_btn: "충전하기",
   spend_line: "이 기기에서 약 $%s(%d건)로 예상됩니다. 예상 금액대로 청구되며 가산은 없습니다.",
   spend_reset: "초기화",

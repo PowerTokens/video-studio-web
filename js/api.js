@@ -575,6 +575,7 @@
         if (failed) {
           errors++;
           var kind = r.networkError ? 'NETWORK' : M.category(r.code, r.body);
+          if (kind === 'QUOTA') return finish({ state: 'query_down', error: 'QUOTA', error_detail: '', http: r.code });
           if (kind === 'AUTH' || kind === 'NOT_ALLOWED') {
             return finish({ state: 'query_down', error: 'query_auth', error_detail: serverMessage(r.body), http: r.code });
           }

@@ -204,6 +204,7 @@ VSI18n.register('ja', {
   credits_btn: "クレジット · チャージ",
   credits_balance: "クレジット %s · チャージ",
   billing_url: "https://powertokens.ai/billing",
+  relogin_btn: "再ログイン",
   topup_btn: "チャージ",
   spend_line: "この端末で約 $%s（%d 件）の見積もりです。見積もりどおりの請求で、上乗せはありません。",
   spend_reset: "リセット",

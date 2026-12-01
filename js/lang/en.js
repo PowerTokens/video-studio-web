@@ -204,6 +204,7 @@ VSI18n.register('en', {
   credits_btn: 'Credits · Top up',
   credits_balance: 'Credits %s · Top up',
   billing_url: 'https://powertokens.ai/billing',
+  relogin_btn: "Re-login",
   topup_btn: "Add credits",
   spend_line: 'About $%s estimated for %d tasks on this device—billed per this estimate, no markup.',
   spend_reset: 'Reset',

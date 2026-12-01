@@ -131,6 +131,7 @@ function loadChatPilot(doc) {
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   createContext(sandbox);
+  runInContext(readFileSync(join(rootDir, 'js/models.js'), 'utf8'), sandbox);
   runInContext(readFileSync(join(rootDir, 'js/chat-pilot.js'), 'utf8').replace('  root.VSChatPilot = {', '  root.__testChat = { runFlash: runFlash, showError: showError, seed: function () { messages = [{role: \'user\', content: \'A cat in a garden\'}]; } }; root.VSChatPilot = {'), sandbox, { filename: 'js/chat-pilot.js' });
   return sandbox;
 }

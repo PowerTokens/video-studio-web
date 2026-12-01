@@ -209,6 +209,7 @@ VSI18n.register('zh', {
   credits_btn: '积分充值',
   credits_balance: '积分 %s · 充值',
   billing_url: 'https://powertokens.ai/zh-Hans/billing',
+  relogin_btn: "重新登录",
   topup_btn: "去充值",
   spend_line: '本设备已提交约 $%s（%d 个任务）——按估算扣费，不加收。',
   spend_reset: '清零',
