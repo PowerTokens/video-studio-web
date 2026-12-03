@@ -1689,7 +1689,7 @@
     var e = rec.error;
     var detail = rec.error_detail ? ' — ' + rec.error_detail : '';
     if (!e) return '';
-    if (e === 'AUTH') return t('err_auth') + detail;
+    if (e === 'AUTH' || e === 'query_auth') return t('err_auth');
     if (e === 'QUOTA') return t('err_quota');
     if (e === 'NOT_ALLOWED') return t('err_not_allowed') + detail;
     if (e === 'RATE_LIMIT' || e === 'PARAM') return 'HTTP ' + rec.http + detail;
@@ -1697,7 +1697,6 @@
     if (e === 'uncertain_reload') return t('err_uncertain_reload');
     if (e === 'server_failed') return t('err_server_failed', rec.error_detail ? (lang === 'zh' ? '：' : ': ') + rec.error_detail : '');
     if (e === 'query_down') return t('err_query_down', rec.error_count || 6, rec.http);
-    if (e === 'query_auth') return t('err_query_auth') + detail;
     if (e === 'timeout') return t('err_timeout');
     if (e === 'ready_no_url') return t('err_ready_no_url');
     return e;
@@ -1705,7 +1704,8 @@
 
   var BALANCE_HINT = /quota|insufficient|balance|credit|余额|额度|积分不足/i;
   function isBalanceError(rec) {
-    if (rec.error === 'QUOTA') return true;
+    if (rec.error === 'AUTH' || rec.error === 'query_auth' || M.category(rec.http, { message: rec.error_detail }) === 'AUTH') return false;
+    if (rec.error === 'QUOTA' || Number(rec.http) === 402) return true;
     return (rec.state === 'failed' || rec.state === 'rejected' || rec.state === 'uncertain') &&
       BALANCE_HINT.test(rec.error_detail || '');
   }
@@ -1804,6 +1804,12 @@
     } else {
       var err = recordError(rec);
       if (err) card.appendChild(el('p', 'task-error', err));
+      if (rec.error === 'AUTH' || rec.error === 'query_auth' || M.category(rec.http, { message: rec.error_detail }) === 'AUTH') {
+        var relogin = el('button', 'btn btn-accent', t('relogin_btn'));
+        relogin.type = 'button';
+        relogin.addEventListener('click', function () { startOauthLogin('generate'); });
+        card.appendChild(relogin);
+      }
     }
     if (rec.state === 'stopped') card.appendChild(el('p', 'muted small', t('stopped_note')));
 
@@ -2126,6 +2132,7 @@
           gotoGenerate: function () { setTab('generate', true); },
           gotoChat: function () { setTab('chat', true); },
           promptLogin: function () { startOauthLogin('chat'); },
+          openPayment: function () { openInAppPayment('chat'); },
           onNeedLogin: onNeedLoginForChat,
           billingUrl: function () { return buildBillingOutbound(t('billing_url'), (window.VSUtm && window.VSUtm.CONTENT && window.VSUtm.CONTENT.chat_billing) || 'web.chat_billing'); },
           toast: toast,

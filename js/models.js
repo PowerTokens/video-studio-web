@@ -699,12 +699,12 @@
     var text = '';
     try { text = JSON.stringify(body || {}).toLowerCase(); } catch (e) { text = ''; }
     function has(list) { return list.some(function (x) { return text.indexOf(x) >= 0; }); }
+    if (code === 401 || has(['token_invalid', 'invalid token', 'invalid api key', 'invalid_api_key', 'key expired', 'expired key', 'token expired'])) return 'AUTH';
     if (code === 429 || has(['rate limit', 'rate_limit', 'too many requests', '请求过于频繁'])) return 'RATE_LIMIT';
     // Web adds 'balance' / '余额' to the desktop list (PT's exact balance error shape is unconfirmed).
     if (code === 402 || has(['quota', 'insufficient', '余额不足', 'usage limit', 'credit', '额度', '余额不够', 'balance', '余额'])) return 'QUOTA';
     if (has(['expired', 'expire', '已过期', 'token expired', 'key expired'])) return 'AUTH';
     if (has(['无模型权限', '无权', 'not permitted', 'not authorized to model'])) return 'NOT_ALLOWED';
-    if (code === 401 || text.indexOf('token_invalid') >= 0 || text.indexOf('invalid token') >= 0) return 'AUTH';
     if (code === 403) return 'NOT_ALLOWED';
     return 'UNKNOWN';
   }
