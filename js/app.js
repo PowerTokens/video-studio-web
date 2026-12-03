@@ -1194,7 +1194,7 @@
       b.setAttribute('data-target', 'gen');
       if (family) b.setAttribute('data-family', family);
       b.setAttribute('aria-pressed', 'false');
-      b.addEventListener('click', function () { applyExample(id, 'gen', b); });
+      b.addEventListener('click', function () { applyExample(id, 'gen', b, { userClick: true }); });
       box.appendChild(b);
     });
     // Keep Generate chip selected across i18n re-renders.
@@ -1309,7 +1309,7 @@
   function applyExample(id, target, btn, opts) {
     opts = opts || {};
     if (btn && btn.classList.contains('active')) { clearGenPrompt('example_deselect'); return; }
-    if (window.VSAnalytics) window.VSAnalytics.notifyExampleClick('generate', id);
+    if (opts.userClick === true && window.VSAnalytics) window.VSAnalytics.notifyExampleClick('generate', id);
     clearAiPlanReview();
     aiPlanSource = false;
     var prompt = examplePrompt(id);
@@ -2098,6 +2098,10 @@
 
   async function boot() {
     try {
+      var initialTab = (location.hash || '').replace(/^#/, '') || 'generate';
+      try {
+        if (window.VSAnalytics && window.VSAnalytics.boot) window.VSAnalytics.boot({ appVersion: 'web-1.21', initialSurface: initialTab });
+      } catch (_) { /* analytics must fail open */ }
       if (!M || !A || !I) throw new Error('core modules missing');
       if (A.MOCK) show($('mock-banner'), true);
       var saved = A.store.get('lang', null);
@@ -2139,9 +2143,6 @@
           copyText: copyText
         });
       }
-      var initialTab = (location.hash || '').replace(/^#/, '');
-      // Bare index opens Generate; explicit hashes select the other tabs.
-      if (!initialTab) initialTab = 'generate';
       setTab(initialTab, false);
       maybeDefaultGenPreset();
       if (!window.__vswHashBound) {
@@ -2159,9 +2160,6 @@
       renderKeyState();
       renderOauthAccount();
       maybeHandleOauthQuery();
-      if (window.VSAnalytics && window.VSAnalytics.boot) {
-        window.VSAnalytics.boot({ appVersion: 'web-1.21' });
-      }
       if (window.VSPayment) window.VSPayment.resumeIntent({lang:lang, login:function () { startOauthLogin('billing'); }, refresh:renderCredits});
       setInterval(tick, 1000);
     } catch (err) {
