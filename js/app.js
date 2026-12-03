@@ -2107,7 +2107,7 @@
     try {
       var initialTab = (location.hash || '').replace(/^#/, '') || 'generate';
       try {
-        if (window.VSAnalytics && window.VSAnalytics.boot) window.VSAnalytics.boot({ appVersion: 'web-1.21', initialSurface: resolveTab(initialTab).name });
+        if (window.VSAnalytics && window.VSAnalytics.boot) window.VSAnalytics.boot({ appVersion: 'web-1.22', initialSurface: resolveTab(initialTab).name });
       } catch (_) { /* analytics must fail open */ }
       if (!M || !A || !I) throw new Error('core modules missing');
       if (A.MOCK) show($('mock-banner'), true);
