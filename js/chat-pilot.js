@@ -1225,19 +1225,22 @@
   function showError(detail, opts) {
     opts = opts || {};
     var busyCap = isBusyCapacityDetail(detail, opts.http);
+    var category = root.VSModels.category(opts.http, { message: detail });
+    var auth = category === 'AUTH';
+    var quota = category === 'QUOTA' || isBillingQuotaFailure(detail, opts.http);
     var msg = busyCap
       ? t('chat_flash_busy')
-      : textModelIsFree(opts.model) && isBillingQuotaFailure(detail, opts.http)
-        ? t('chat_flash_free_down')
-        : t('chat_flash_error', detail || t('chat_flash_unknown'));
+      : auth
+        ? t('err_auth')
+        : quota
+          ? t('err_quota')
+          : t('chat_flash_error', detail || t('chat_flash_unknown'));
     appendBubble('assistant', msg);
     var mount = $('chat-plan-mount');
     if (!mount) return;
     var actions = el('div', 'chat-fallback-actions');
 
-    var category = root.VSModels.category(opts.http, { message: detail });
-    if (category === 'AUTH' || category === 'QUOTA' || isBillingQuotaFailure(detail, opts.http)) {
-      var auth = category === 'AUTH';
+    if (auth || quota) {
       var action = el('button', 'btn btn-accent', t(auth ? 'relogin_btn' : 'topup_btn'));
       action.type = 'button';
       action.setAttribute('data-i18n', auth ? 'relogin_btn' : 'topup_btn');

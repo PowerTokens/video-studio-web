@@ -1689,7 +1689,7 @@
     var e = rec.error;
     var detail = rec.error_detail ? ' — ' + rec.error_detail : '';
     if (!e) return '';
-    if (e === 'AUTH') return t('err_auth') + detail;
+    if (e === 'AUTH' || e === 'query_auth') return t('err_auth');
     if (e === 'QUOTA') return t('err_quota');
     if (e === 'NOT_ALLOWED') return t('err_not_allowed') + detail;
     if (e === 'RATE_LIMIT' || e === 'PARAM') return 'HTTP ' + rec.http + detail;
@@ -1697,7 +1697,6 @@
     if (e === 'uncertain_reload') return t('err_uncertain_reload');
     if (e === 'server_failed') return t('err_server_failed', rec.error_detail ? (lang === 'zh' ? '：' : ': ') + rec.error_detail : '');
     if (e === 'query_down') return t('err_query_down', rec.error_count || 6, rec.http);
-    if (e === 'query_auth') return t('err_query_auth') + detail;
     if (e === 'timeout') return t('err_timeout');
     if (e === 'ready_no_url') return t('err_ready_no_url');
     return e;
