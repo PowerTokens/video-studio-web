@@ -299,7 +299,7 @@
   var openingAppOpen = false;
   var booted = false;
   var pageStartedAt = 0;
-  var initialSurface = 'generate';
+  var currentSurface = 'generate';
   function installHash(id) {
     var n = 0;
     String(id).replace(/-/g, '').toLowerCase().split('').forEach(function (ch) {
@@ -630,7 +630,7 @@
     if (!sessionId || !state.install_id) return false;
     if (event !== 'app_open' && event !== 'session_end' && !openingAppOpen && state.app_open_session !== sessionId) {
       openingAppOpen = true;
-      try { captureAppOpen(event === 'surface_open' ? clean.surface : initialSurface); } finally { openingAppOpen = false; }
+      try { captureAppOpen(event === 'surface_open' ? clean.surface : currentSurface); } finally { openingAppOpen = false; }
     }
     if (!acceptUnique(event, clean)) return false;
     if (event === 'login_success') state.has_logged_in_once = true;
@@ -673,7 +673,8 @@
   }
 
   function captureAppOpen(surface) {
-    surface = SAFE_SURFACES[surface] ? surface : initialSurface;
+    surface = SAFE_SURFACES[surface] ? surface : currentSurface;
+    currentSurface = surface;
     if (state.app_open_session !== state.session_id) {
       state.surfaces_seen[state.session_id] = [surface];
     }
@@ -807,6 +808,7 @@
   }
 
   function notifySurfaceOpen(surface) {
+    if (SAFE_SURFACES[surface]) currentSurface = surface;
     return track('surface_open', { surface: surface });
   }
 
@@ -1018,7 +1020,7 @@
     if (deps.appVersion) APP_VERSION = String(deps.appVersion);
     bootMode = deps.page === 'download' ? 'download' : 'app';
     if (!booted) { pageStartedAt = now(); loadState(); }
-    if (SAFE_SURFACES[deps.initialSurface]) initialSurface = deps.initialSurface;
+    if (SAFE_SURFACES[deps.initialSurface]) currentSurface = deps.initialSurface;
     booted = true;
     if (bootMode !== 'download') bindLifecycle();
     if (consentState() === CONSENT_GRANTED) {
@@ -1112,7 +1114,7 @@
       exampleCycles = {};
       funnelContext = {};
       booted = false;
-      pageStartedAt = 0; initialSurface = 'generate';
+      pageStartedAt = 0; currentSurface = 'generate';
       flushing = false;
       flushTimer = null;
       deps = {};

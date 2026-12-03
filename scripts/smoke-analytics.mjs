@@ -942,6 +942,45 @@ for (const event of ["payment_reconfirm_shown","prompt_clear"]) assert.ok(!("rea
   assert.deepEqual(traces.exampleAutoPreset,[]);
   assert.deepEqual(traces.exampleRealClick,['example_click']);
   assert.ok(app.includes("applyExample(id, 'gen', b, { userClick: true })"));
+  // Execute the real resolver, setTab and pre-await boot code against stub UI/transport.
+  const tabs = app.slice(app.indexOf('  function rootChatPilotEnabled()'), app.indexOf('  // ---------------- key'));
+  const bootPrefix = app.slice(app.indexOf('      var initialTab ='), app.indexOf('      if (!M || !A || !I)'));
+  const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
+  assert.ok(html.indexOf('src="js/chat-pilot.js') < html.indexOf('src="js/app.js'));
+  for (const [hash, enabled, expected] of [
+    ['#keys',true,'account'], ['#key',true,'account'],
+    ['#batch',true,'generate'], ['#compare',true,'generate'],
+    ['#unknown',true,'generate'], ['#chat',true,'chat'], ['#chat',false,'generate']
+  ]) {
+    const landing = client({beforeBoot:true});
+    const panels = {};
+    const replacements = [];
+    const ui = {window:{VSAnalytics:{
+      boot:options=>landing.A.boot({...landing.opts,...options}),
+      notifySurfaceOpen:surface=>landing.A.notifySurfaceOpen(surface)
+    },VSChatPilot:{isEnabled:()=>enabled},scrollTo(){}},
+      location:{hash,pathname:'/',search:''}, history:{replaceState:(_a,_b,url)=>replacements.push(url)},
+      document:{querySelectorAll:()=>[]}, $:id=>id, show:(id,on)=>panels[id]=on};
+    vm.createContext(ui);
+    vm.runInContext(tabs + bootPrefix + '\nsetTab(initialTab, false);',ui);
+    assert.deepEqual(landing.events(),['app_open'],hash);
+    assert.equal(landing.sent[0].properties.initial_surface,expected,hash);
+    assert.equal(panels['panel-'+expected],true,hash);
+    if (['#batch','#compare','#unknown'].includes(hash) || !enabled) assert.deepEqual(replacements,['/']);
+  }
+  const rotated = client();
+  rotated.A.notifySurfaceOpen('chat');
+  // Repeated notifications must update the visible surface even when deduplicated.
+  rotated.A.notifySurfaceOpen('generate'); rotated.A.notifySurfaceOpen('chat');
+  clock += 31*60*1000;
+  rotated.A.handleVisible();
+  rotated.A.notifySurfaceOpen('chat');
+  assert.deepEqual(rotated.events(),['app_open','surface_open','app_open']);
+  assert.equal(rotated.sent[2].properties.initial_surface,'chat');
+  const rotatedState = JSON.parse(rotated.store[stateKey]);
+  assert.deepEqual(rotatedState.surfaces_seen[rotatedState.session_id],['chat']);
+  rotated.A.notifySurfaceOpen('generate');
+  assert.deepEqual(rotated.events(),['app_open','surface_open','app_open','surface_open']);
   const boot = app.slice(app.indexOf('  async function boot()'));
   assert.ok(boot.indexOf('VSAnalytics.boot(')<boot.indexOf('await '));
   assert.ok(boot.indexOf('VSAnalytics.boot(')<boot.indexOf('setTab(initialTab'));

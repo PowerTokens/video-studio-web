@@ -349,7 +349,7 @@
 
   // ---------------- tabs ----------------
   var TABS = ['chat', 'generate', 'tasks', 'account'];
-  function setTab(name, push) {
+  function resolveTab(name) {
     if (name === 'key' || name === 'keys') name = 'account'; // legacy Key tab → Account
     var invalid = TABS.indexOf(name) < 0;
     // No hash / unknown hash lands on Generate.
@@ -358,6 +358,13 @@
       name = 'generate';
       invalid = true;
     }
+    return { name: name, invalid: invalid };
+  }
+
+  function setTab(name, push) {
+    var resolved = resolveTab(name);
+    name = resolved.name;
+    var invalid = resolved.invalid;
     TABS.forEach(function (n) { show($('panel-' + n), n === name); });
     document.querySelectorAll('.tabs [data-tab]').forEach(function (b) {
       var on = b.getAttribute('data-tab') === name;
@@ -2100,7 +2107,7 @@
     try {
       var initialTab = (location.hash || '').replace(/^#/, '') || 'generate';
       try {
-        if (window.VSAnalytics && window.VSAnalytics.boot) window.VSAnalytics.boot({ appVersion: 'web-1.21', initialSurface: initialTab });
+        if (window.VSAnalytics && window.VSAnalytics.boot) window.VSAnalytics.boot({ appVersion: 'web-1.21', initialSurface: resolveTab(initialTab).name });
       } catch (_) { /* analytics must fail open */ }
       if (!M || !A || !I) throw new Error('core modules missing');
       if (A.MOCK) show($('mock-banner'), true);
