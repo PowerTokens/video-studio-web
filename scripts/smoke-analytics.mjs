@@ -223,7 +223,7 @@ assert.ok(thrower.A.pending().length >= 1);
     storage: sandbox.localStorage,
     transport: null,
     setTimeout: (fn) => { fn(); return 0; },
-    appVersion: 'web-1.21',
+    appVersion: 'web-1.22',
   });
   E.setConsent(true);
   E.flush();
@@ -381,7 +381,7 @@ assert.ok(sent.some((x) => x.event === 'video_download'));
     storage: sandbox.localStorage,
     transport: (item) => sent.push(item),
     setTimeout: (fn) => { fn(); return 0; },
-    appVersion: 'web-1.21',
+    appVersion: 'web-1.22',
   });
   S.setConsent(true);
   S.flush();
@@ -417,7 +417,8 @@ assert.ok(sent.some((x) => x.event === 'video_download'));
   assert.ok(!('cta_kind' in A.sanitize('pwa_install_click', { cta_kind: 'please-install-now' })));
   assert.equal(A.sanitize('pwa_install_completed', {}), null);
 
-  assert.equal(A.track('pwa_offer_shown', {}), true);
+  const sampled = A.installHash('071a2d405366798c9fb2c5d8ebfe1124') % 100 < 10;
+  A.track('pwa_offer_shown', {});
   assert.equal(A.track('pwa_offer_shown', {}), false);
   assert.equal(A.track('pwa_offer_dismissed', {}), true);
   assert.equal(A.track('pwa_install_prompt_dismissed', {}), true);
@@ -425,7 +426,7 @@ assert.ok(sent.some((x) => x.event === 'video_download'));
   assert.equal(A.track('pwa_install_accepted', {}), false);
   A.flush();
   const names = sent.map((x) => x.event);
-  assert.equal(names.filter((n) => n === 'pwa_offer_shown').length, 1);
+  assert.equal(names.filter((n) => n === 'pwa_offer_shown').length, sampled ? 1 : 0);
   assert.equal(names.filter((n) => n === 'pwa_install_accepted').length, 1);
   assert.ok(names.includes('pwa_offer_dismissed'));
   assert.ok(names.includes('pwa_install_prompt_dismissed'));
@@ -463,7 +464,7 @@ assert.ok(sent.some((x) => x.event === 'video_download'));
     storage: sandbox.localStorage,
     transport: (item) => sent.push(item),
     setTimeout: (fn) => { fn(); return 0; },
-    appVersion: 'web-1.21',
+    appVersion: 'web-1.22',
     isVisible: () => visible,
   });
   S.setConsent(true);
@@ -482,14 +483,15 @@ assert.ok(sent.some((x) => x.event === 'video_download'));
   clock += 3000;
   S.handlePageLeaving(false);
   S.flush();
-  const ended = sent.filter((x) => x.event === 'session_end');
-  assert.equal(ended.length, 1);
-  assert.equal(ended[0].properties.duration_ms, 10000);
-  assert.equal(ended[0].properties.active_ms, 8000);
-  const before = sent.filter((x) => x.event === 'session_end').length;
+  assert.equal(sent.filter((x) => x.event === 'session_end').length, 0);
   S.handlePageLeaving(false);
+  assert.equal(JSON.parse(store['vsw.analytics.state']).prev_duration_ms, 10000);
+  S.track('language_set', {language:'en'});
   S.flush();
-  assert.equal(sent.filter((x) => x.event === 'session_end').length, before);
+  const opened = sent.find((x) => x.event === 'app_open');
+  assert.equal(opened.properties.prev_duration_ms, 10000);
+  assert.equal(opened.properties.prev_active_ms, 8000);
+  assert.ok(!('prev_session_id' in JSON.parse(store['vsw.analytics.state'])));
   // cap
   assert.equal(S.sanitize('session_end', { duration_ms: 50_000_000, active_ms: -3 }).duration_ms, S.SESSION_MAX_MS);
   assert.ok(!('active_ms' in S.sanitize('session_end', { duration_ms: 10, active_ms: -3 })));
@@ -525,7 +527,7 @@ assert.ok(sent.some((x) => x.event === 'video_download'));
     storage: sandbox.localStorage,
     transport: (item) => sent.push(item),
     setTimeout: (fn) => { fn(); return 0; },
-    appVersion: 'web-1.21',
+    appVersion: 'web-1.22',
     isVisible: () => visible,
   });
   S.setConsent(true);
@@ -548,7 +550,7 @@ assert.ok(sent.some((x) => x.event === 'video_download'));
   visible = true;
   S.handleVisible();
   S.flush();
-  assert.equal(ends(), 1);
+  assert.equal(ends(), 0);
   assert.equal(opens(), 2);
 }
 
@@ -580,12 +582,12 @@ assert.ok(sent.some((x) => x.event === 'video_download'));
     if (reset) {
       S.resetForTests({
         now: () => clock, storage, transport: (item) => sentArr.push(item),
-        setTimeout: (fn) => { fn(); return 0; }, appVersion: 'web-1.21', isVisible: () => true,
+        setTimeout: (fn) => { fn(); return 0; }, appVersion: 'web-1.22', isVisible: () => true,
       });
     } else {
       S.boot({
         now: () => clock, storage, transport: (item) => sentArr.push(item),
-        setTimeout: (fn) => { fn(); return 0; }, appVersion: 'web-1.21', isVisible: () => true,
+        setTimeout: (fn) => { fn(); return 0; }, appVersion: 'web-1.22', isVisible: () => true,
       });
     }
     return S;
@@ -600,11 +602,11 @@ assert.ok(sent.some((x) => x.event === 'video_download'));
   const secondSent = [];
   bootClient(secondSent, { reset: false });
   const names = secondSent.map((x) => x.event);
-  assert.ok(names.includes('session_end'), 'crash recovery should end the previous session');
+  assert.ok(!names.includes('session_end'));
   assert.ok(names.includes('app_open'));
-  assert.ok(names.indexOf('session_end') < names.indexOf('app_open'));
-  const end = secondSent.find((x) => x.event === 'session_end');
-  assert.equal(end.properties.duration_ms, 4000);
+
+  const end = secondSent.find((x) => x.event === 'app_open');
+  assert.equal(end.properties.prev_duration_ms, 4000);
 }
 
 // --- login start vs success, billing is not payment, download click ---
@@ -657,12 +659,12 @@ assert.ok(sent.some((x) => x.event === 'video_download'));
   sent.length = 0;
   assert.equal(A.notifySurfaceOpen('chat'), true);
   assert.equal(A.notifySurfaceOpen('chat'), false);
-  assert.equal(A.notifySurfaceOpen('generate'), true);
+  assert.equal(A.notifySurfaceOpen('generate'), false);
   assert.equal(A.notifySurfaceOpen('tasks'), true);
   assert.equal(A.notifySurfaceOpen('account'), true);
   assert.equal(A.notifySurfaceOpen('settings'), false);
   A.flush();
-  assert.equal(sent.filter((x) => x.event === 'surface_open').length, 4);
+  assert.equal(sent.filter((x) => x.event === 'surface_open').length, 3);
 
   sent.length = 0;
   assert.equal(A.notifyKeyVerified(), true);
@@ -825,4 +827,187 @@ assert.equal(A.sanitize('login_failed', {auth_reason:'raw fake@example.test'}).a
 const cases={"payment_reconfirm_shown": {"reason": "resume"}, "payment_reconfirm_continue": {}, "credit_gate_shown": {"surface": "generate", "selection": "preset-5"}, "credit_gate_blocked": {"surface": "generate"}, "prompt_clear": {"surface": "chat", "reason": "button"}, "chat_entry_click": {"source": "generate_banner"}, "chat_plan_ready": {"surface": "chat"}, "chat_need_login_show": {"source": "send"}};
 for (const [event,props] of Object.entries(cases)) { const clean=A.sanitize(event,{...props,email:"private",amount:1,credits:1,balance:1,prompt:"private",token:"private",url:"private"}); assert.ok(clean); for(const [k,v] of Object.entries(props)) assert.equal(clean[k],v); for(const k of ["email","amount","credits","balance","prompt","token","url"]) assert.ok(!(k in clean)); A.track(event,props); assert.ok(sent.some(x=>x.event===event) || A.pending().some(x=>x.event===event)); }
 for (const event of ["payment_reconfirm_shown","prompt_clear"]) assert.ok(!("reason" in A.sanitize(event,{reason:"private"})));
+}
+
+// Reduction regression: isolated processes, fake storage and intercepted transport only.
+{
+  const stateKey = 'vsw.analytics.state';
+  const traces = {};
+  let clock = 1700000000000;
+  function client({store = {}, id = '00000000-0000-4000-8000-000000000001', sample = false, beforeBoot = false, initial = 'generate'} = {}) {
+    if (!store[stateKey]) store[stateKey] = JSON.stringify({consent:'granted', install_id:id});
+    const sent = [];
+    let counter = 0;
+    const box = {Date, Math, JSON, Uint8Array, console,
+      VS_ANALYTICS_CONFIG:{sampleNeverLoggedInEngagement:sample},
+      localStorage:{getItem:k=>store[k] || null, setItem:(k,v)=>store[k]=v},
+      crypto:{getRandomValues:a=>{a.fill(++counter);return a;}},
+      setTimeout:()=>0, navigator:{}, document:{addEventListener(){}}, addEventListener(){}};
+    box.globalThis = box;
+    vm.createContext(box);
+    vm.runInContext(fs.readFileSync(path.join(root,'js/analytics.js'),'utf8'),box);
+    const A = box.VSAnalytics;
+    const opts = {now:()=>clock, storage:box.localStorage, transport:item=>sent.push(item), setTimeout:()=>0, initialSurface:initial};
+    if (!beforeBoot) A.boot(opts);
+    const events = ()=>{A.flush();return sent.map(x=>x.event);};
+    return {A, sent, store, box, opts, events};
+  }
+  // Literal shared hash vectors: uint32, bucket 100, bucket 3.
+  const c = client();
+  const vectors = [
+    ['00000000-0000-4000-8000-000000000001', 2887356045, 45, 0],
+    ['00000000-0000-4000-8000-000000000002', 2887356046, 46, 1],
+    ['00000000-0000-4000-8000-000000000010', 2887356077, 77, 2],
+    ['00000000-0000-4000-8000-000000000050', 2887356209, 9, 2]
+  ];
+  // VECTOR_ASSERTIONS
+  for (const [id, hash, b100, b3] of vectors) {
+    assert.equal(c.A.installHash(id),hash);
+    assert.equal(c.A.installHash(id.toUpperCase().replace(/-/g,'')) % 100,b100);
+    assert.equal(c.A.installHash(id) % 3,b3);
+  }
+  traces.fresh = c.events();
+  assert.deepEqual(traces.fresh,['app_open']);
+  assert.equal(c.sent[0].properties.initial_surface,'generate');
+  assert.ok(!('sample_rate' in c.sent[0].properties));
+  assert.ok(!('prev_session_id' in c.sent[0].properties));
+  c.A.notifySurfaceOpen('generate');
+  c.A.notifySurfaceOpen('chat'); c.A.notifySurfaceOpen('chat');
+  traces.unseenSurface = c.events();
+  assert.deepEqual(traces.unseenSurface,['app_open','surface_open']);
+  clock += 5000; c.A.handlePageLeaving(false);
+  assert.ok(!c.A.pending().some(x=>x.event==='session_end'));
+  clock += 1000;
+  const reload = client({store:c.store});
+  traces.reloadWithinIdle = reload.events();
+  assert.deepEqual(traces.reloadWithinIdle,['app_open']);
+  assert.equal(reload.sent[0].properties.prev_duration_ms,5000);
+  assert.equal(reload.sent[0].properties.prev_active_ms,5000);
+  assert.ok(!('prev_session_id' in JSON.parse(reload.store[stateKey])));
+  clock += 4000; reload.A.track('language_set',{language:'en'});reload.events();
+  clock += 1000;
+  const crash = client({store:reload.store});
+  traces.crashRecovery = crash.events();
+  assert.deepEqual(traces.crashRecovery,['app_open']);
+  assert.equal(crash.sent[0].properties.prev_duration_ms,4000);
+  clock += 31*60*1000;
+  crash.A.handleVisible();
+  traces.idleRotation = crash.events();
+  assert.deepEqual(traces.idleRotation,['app_open','app_open']);
+  assert.ok('prev_duration_ms' in crash.sent[1].properties);
+  const early = client({beforeBoot:true});
+  early.A.notifySurfaceOpen('generate'); early.A.track('pwa_install_click',{});
+  const earlySession = JSON.parse(early.store[stateKey]).session_id;
+  assert.equal(JSON.parse(early.store[stateKey]).app_open_session,earlySession);
+  early.A.boot(early.opts);early.events();
+  assert.equal(JSON.parse(early.store[stateKey]).session_id,earlySession);
+  assert.equal(early.sent.filter(x=>x.event==='app_open').length,0);
+  assert.ok(!early.sent.some(x=>x.event==='session_end' || x.event==='surface_open'));
+  // Old queued session_end is discarded on migration.
+  const old = client({store:{[stateKey]:JSON.stringify({consent:'granted',install_id:vectors[0][0],queue:[{event:'session_end',properties:{}}]})}});
+  assert.ok(!old.events().includes('session_end'));
+  for (const [id,,bucket] of vectors) {
+    const p = client({id});
+    p.A.track('pwa_offer_shown',{});p.A.track('pwa_offer_shown',{});
+    p.A.track('pwa_install_click',{});p.A.track('pwa_install_accepted',{});
+    const names = p.events();
+    assert.equal(names.filter(x=>x==='pwa_offer_shown').length,bucket<10?1:0);
+    for (const item of p.sent) assert.equal(item.properties.sample_rate,item.event==='pwa_offer_shown'?0.1:undefined);
+    assert.ok(JSON.parse(p.store[stateKey]).pwa_offer_session);
+    traces[bucket<10?'pwaSampled':'pwaUnsampled'] = names;
+    const guest = client({id,sample:true});
+    guest.A.notifySurfaceOpen('chat');
+    assert.equal(guest.events().length, vectors.find(v=>v[0]===id)[3]===0?2:0);
+    assert.ok(guest.sent.every(item=>item.properties.sample_rate===0.333));
+    guest.A.notifyLoginSuccess({});guest.A.notifyLogout();
+    guest.A.notifySurfaceOpen('tasks');guest.events();
+    assert.equal(JSON.parse(guest.store[stateKey]).has_logged_in_once,true);
+    assert.deepEqual(guest.sent.slice(-3).map(x=>x.event),['login_success','logout','surface_open']);
+    assert.ok(guest.sent.slice(-3).every(x=>!('sample_rate' in x.properties)));
+  }
+  const override = client({id:vectors[1][0],sample:true});
+  override.box.VS_ANALYTICS_SAMPLE_NEVER_LOGGED_IN_ENGAGEMENT = false;
+  override.A.notifySurfaceOpen('tasks');override.events();
+  assert.equal(override.sent[0].event,'surface_open');
+  assert.ok(!('sample_rate' in override.sent[0].properties));
+  const app = fs.readFileSync(path.join(root,'js/app.js'),'utf8');
+  const fn = app.slice(app.indexOf('  function applyExample(id'),app.indexOf('  function applyExample(id')+600);
+  const guard = fn.match(/if \(opts.userClick === true && window.VSAnalytics\) window.VSAnalytics.notifyExampleClick\('generate', id\);/)[0];
+  const chip = client();chip.events();chip.sent.length=0;
+  for (const opts of [{skipScroll:true},{userClick:true}]) {
+    vm.runInNewContext(guard,{opts,id:'shopping',window:{VSAnalytics:chip.A}});
+    const names=chip.events();
+    traces[opts.userClick?'exampleRealClick':'exampleAutoPreset'] = names.slice();
+  }
+  assert.deepEqual(traces.exampleAutoPreset,[]);
+  assert.deepEqual(traces.exampleRealClick,['example_click']);
+  assert.ok(app.includes("applyExample(id, 'gen', b, { userClick: true })"));
+  // Execute the real resolver, setTab and pre-await boot code against stub UI/transport.
+  const tabs = app.slice(app.indexOf('  function rootChatPilotEnabled()'), app.indexOf('  // ---------------- key'));
+  const bootPrefix = app.slice(app.indexOf('      var initialTab ='), app.indexOf('      if (!M || !A || !I)'));
+  const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
+  assert.ok(html.indexOf('src="js/chat-pilot.js') < html.indexOf('src="js/app.js'));
+  for (const [hash, enabled, expected] of [
+    ['#keys',true,'account'], ['#key',true,'account'],
+    ['#batch',true,'generate'], ['#compare',true,'generate'],
+    ['#unknown',true,'generate'], ['#chat',true,'chat'], ['#chat',false,'generate']
+  ]) {
+    const landing = client({beforeBoot:true});
+    const panels = {};
+    const replacements = [];
+    const ui = {window:{VSAnalytics:{
+      boot:options=>landing.A.boot({...landing.opts,...options}),
+      notifySurfaceOpen:surface=>landing.A.notifySurfaceOpen(surface)
+    },VSChatPilot:{isEnabled:()=>enabled},scrollTo(){}},
+      location:{hash,pathname:'/',search:''}, history:{replaceState:(_a,_b,url)=>replacements.push(url)},
+      document:{querySelectorAll:()=>[]}, $:id=>id, show:(id,on)=>panels[id]=on};
+    vm.createContext(ui);
+    vm.runInContext(tabs + bootPrefix + '\nsetTab(initialTab, false);',ui);
+    assert.deepEqual(landing.events(),['app_open'],hash);
+    assert.equal(landing.sent[0].properties.initial_surface,expected,hash);
+    assert.equal(panels['panel-'+expected],true,hash);
+    if (['#batch','#compare','#unknown'].includes(hash) || !enabled) assert.deepEqual(replacements,['/']);
+  }
+  const rotated = client();
+  rotated.A.notifySurfaceOpen('chat');
+  // Repeated notifications must update the visible surface even when deduplicated.
+  rotated.A.notifySurfaceOpen('generate'); rotated.A.notifySurfaceOpen('chat');
+  clock += 31*60*1000;
+  rotated.A.handleVisible();
+  rotated.A.notifySurfaceOpen('chat');
+  assert.deepEqual(rotated.events(),['app_open','surface_open','app_open']);
+  assert.equal(rotated.sent[2].properties.initial_surface,'chat');
+  const rotatedState = JSON.parse(rotated.store[stateKey]);
+  assert.deepEqual(rotatedState.surfaces_seen[rotatedState.session_id],['chat']);
+  rotated.A.notifySurfaceOpen('generate');
+  assert.deepEqual(rotated.events(),['app_open','surface_open','app_open','surface_open']);
+  const boot = app.slice(app.indexOf('  async function boot()'));
+  assert.ok(boot.indexOf('VSAnalytics.boot(')<boot.indexOf('await '));
+  assert.ok(boot.indexOf('VSAnalytics.boot(')<boot.indexOf('setTab(initialTab'));
+  assert.equal(c.A.sanitize('app_open',{sample_rate:'0.1'}).sample_rate,undefined);
+  assert.equal(c.A.sanitize('app_open',{initial_surface:'https://invalid'}).initial_surface,undefined);
+  fs.writeFileSync('/tmp/posthog-reduction-walk.json',JSON.stringify(traces,null,2));
+  console.log('Reduction lifecycle, sampling, migration and click regressions passed.');
+}
+
+// Deploy regeneration must preserve the disabled default and an existing override.
+{
+  const {execFileSync} = await import('node:child_process');
+  const {tmpdir} = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(tmpdir(),'vs-analytics-config-'));
+  try {
+    for (const format of ['committed','local']) {
+      const out = path.join(dir,format+'.js');
+      execFileSync(process.execPath,[path.join(root,'scripts/prepare-analytics-config.mjs'),'--format',format,'--out',out],{
+        env:{VS_POSTHOG_PROJECT_KEY:'phc_synthetic_test_only'},stdio:'pipe'
+      });
+      for (const override of [undefined,false,true]) {
+        const box = {VS_ANALYTICS_CONFIG: override === undefined ? {} : {sampleNeverLoggedInEngagement:override}};
+        vm.createContext(box);
+        vm.runInContext(fs.readFileSync(out,'utf8'),box);
+        assert.equal(box.VS_ANALYTICS_CONFIG.sampleNeverLoggedInEngagement,override===true);
+      }
+    }
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+  console.log('Generated config defaults and overrides passed (synthetic key only).');
 }

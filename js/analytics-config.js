@@ -21,6 +21,7 @@
   root.VS_ANALYTICS_CONFIG = {
     posthogProjectKey: existing.posthogProjectKey || "",
     posthogHost: existing.posthogHost || "https://us.i.posthog.com",
-    environment: existing.environment || 'production'
+    environment: existing.environment || 'production',
+    sampleNeverLoggedInEngagement: existing.sampleNeverLoggedInEngagement === true
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -61,24 +61,31 @@ account. `login_success` is a funnel step only.
 
 ## Event schema
 
-Shared properties: `platform=web`, `app_version` (`web-1.21`), `session_id`,
+Shared properties: `platform=web`, `app_version` (`web-1.22`), `session_id`,
 `install_id`. Hash tab changes do not fire `app_open`. Switching away from the
 tab pauses `active_ms` but does not end the session. A new session starts after
-30 minutes idle, or after a real unload; `session_end` is emitted first. A
-fresh load also ends an unterminated previous session (crash recovery) before
-`app_open`.
+30 minutes idle, or after a real unload. Ended sessions store `prev_session_id`,
+`prev_duration_ms` and `prev_active_ms` locally; the next `app_open` carries them
+and clears the pending values. A fresh process recovers crash residue from an
+earlier page only. No path sends `session_end`; old queued copies are discarded.
+Durations are integer milliseconds capped at 12 hours. First opens omit `prev_*`.
+The landing tab is `app_open.initial_surface` and enters `surfaces_seen`; only
+unseen subsequent tabs emit `surface_open`. Boot runs before asynchronous UI setup.
+Do not compare historical `session_end` medians with new `prev_*`: the old startup
+bug depressed those medians, and new durations are attributed to the next open.
+The final session remains local until the device returns.
 
 | Event | When it fires | Extra properties |
 | --- | --- | --- |
-| `app_open` | Once per session on startup | — |
-| `session_end` | Once per `session_id` when the page unloads, or when a new session starts after the ~30-minute idle window, or on the next start if a previous session was not ended (crash). Tab hide/show within the idle window does not end or double-end the session | `duration_ms` (wall time), `active_ms` (time the page was visible). Integers, each capped at 12 hours |
+| `app_open` | Once per session on startup or idle rotation | `initial_surface`; optional `prev_session_id`, `prev_duration_ms`, `prev_active_ms` |
+| `session_end` | Historical only; never queued or sent | Replaced by next-open `prev_*` |
 | `login_start` | User started the OAuth redirect (login button or in-app login start). Not a completed sign-in | — |
 | `login_success` | Once per session, inside OAuth `handleCallback` after a successful sign-in | `key_applied` |
 | `login_failed` | OAuth/login finished unsuccessfully | safe `error_code` only |
 | `logout` | User confirmed Sign out | — |
 | `billing_click` | User clicked through to the official credits/billing page. Not a completed payment | `source`: `header`, `account`, `quota`, `credits_chip`, or `chat` |
 | `desktop_download_click` | User clicked the in-app Windows download CTA or All releases link, or landed on `download.html` (auto-redirect). Not proof that the desktop app was installed | `source`: `cta`, `releases`, or `redirect` |
-| `surface_open` | Once per surface per session when the user actually opens that tab | `surface`: `chat`, `generate`, `tasks`, `account` |
+| `surface_open` | Only real switches to surfaces not yet seen this session; landing tab is merged into `app_open.initial_surface` | `surface`: `chat`, `generate`, `tasks`, `account` |
 | `key_verified` | Advanced Key-pool **校验并保存** succeeded | — |
 | `key_verify_failed` | That same verify-and-save failed | safe `error_code` only |
 | `language_set` | User manually changed the UI language (not first-run detection) | `language`: `zh`, `en`, `es`, `pt`, `ja`, `ko` |
@@ -91,7 +98,7 @@ fresh load also ends an unterminated previous session (crash recovery) before
 | `chat_submit` | User confirmed **Send** (or Retry) with a non-empty message after the login gate. Not a completed reply | `chat_id`, `surface=chat`, optional `model` |
 | `chat_success` | The chat API/model reply for that `chat_id` completed | `chat_id`, `surface=chat`, optional `model` |
 | `chat_failed` | The chat API/model reply for that `chat_id` failed | `chat_id`, safe `error_code` only |
-| `pwa_offer_shown` | The Add to Home Screen banner actually becomes visible. Once per session. Keyboard hide/show flicker is not a new offer | — |
+| `pwa_offer_shown` | The Add to Home Screen banner actually becomes visible. Once per session. Keyboard hide/show flicker is not a new offer. Deterministic 10% install sample | `sample_rate=0.1` |
 | `pwa_offer_dismissed` | User persistently dismissed the banner (close control, 30-day cooldown). The in-sheet **Got it** control only hides the offer for this visit and is not this event | — |
 | `pwa_install_click` | User tapped the Add CTA. This is a click, not a confirmed install | `cta_kind`: `native-prompt`, `ios-safari-sheet`, `ios-other-sheet`, `android-menu-sheet`, or `none` |
 | `pwa_install_accepted` | Chromium `beforeinstallprompt` `userChoice` was `accepted`, or the `appinstalled` event fired. The two signals for the same install are deduped to one success. Never fired for iOS guide sheets | — |
@@ -153,17 +160,17 @@ events so they can be excluded from production insights. Shipped pages set `envi
 
 These steps are related by the same anonymous `install_id` / `session_id`. The product is not a mandatory funnel.
 
-1. **Daily opens and session length** — `app_open` (`platform=web`) and later `session_end` with `duration_ms` / `active_ms`.
+1. **Daily opens and session length** — `app_open` (`platform=web`) with `initial_surface`; the next `app_open` carries the previous session’s `prev_duration_ms` / `prev_active_ms` and `prev_session_id`. Use averages on those fields, noting cross-day reporting.
 2. **Actual chat occurred** — `chat_submit` (user confirmed Send) vs `chat_success` (server reply completed). A local typo-clarify emits submit only.
 3. **Video generated** — `generation_start` → `generation_success`, with `input_mode` `t2v` or `i2v` when known.
-4. **Added to the phone home screen** — the web app now has an Add to Home Screen offer (manifest + dismissible banner and instruction sheets). Measure it as: `pwa_offer_shown` (banner visible) → `pwa_install_click` (Add tapped) → `pwa_install_accepted` (Chromium `userChoice=accepted` or `appinstalled`, deduped). A 30-day banner close is `pwa_offer_dismissed`; a native dialog cancel is `pwa_install_prompt_dismissed`. iOS (and Android without `beforeinstallprompt`) only opens a guide sheet: the click is real, but the add itself cannot be confirmed at that moment. The only later iOS signal is `pwa_standalone_launch` when a subsequent visit already runs in standalone display mode. Do not treat standalone launch as "install accepted".
+4. **Added to the phone home screen** — Weight `pwa_offer_shown` by ×10 (divide by `sample_rate`); clicks, accepts, dismissals and standalone launches remain full volume with no sample rate. For a funnel, restrict to sampled installs or weight the offer denominator; raw counts inflate conversion.  the web app now has an Add to Home Screen offer (manifest + dismissible banner and instruction sheets). Measure it as: `pwa_offer_shown` (banner visible) → `pwa_install_click` (Add tapped) → `pwa_install_accepted` (Chromium `userChoice=accepted` or `appinstalled`, deduped). A 30-day banner close is `pwa_offer_dismissed`; a native dialog cancel is `pwa_install_prompt_dismissed`. iOS (and Android without `beforeinstallprompt`) only opens a guide sheet: the click is real, but the add itself cannot be confirmed at that moment. The only later iOS signal is `pwa_standalone_launch` when a subsequent visit already runs in standalone display mode. Do not treat standalone launch as "install accepted".
 5. **Social sharing** — **no existing share feature** (`navigator.share`, social buttons, or a confirmed publish callback). Still unmeasurable. Do not label a post as published. Clipboard copies are not share events.
 
 Filter production dashboards with `environment = production`.
 
 ## Automatic UTM and payment funnel
 
-Every newly queued event, including session end, carries plain `utm_source`,
+Every newly queued event carries plain `utm_source`,
 `utm_medium`, `utm_campaign`, optional `utm_content` / `utm_term`, plus the
 corresponding `initial_utm_*` fields. Attribution comes from `VSUtm.lastTouch()`
 and `VSUtm.firstTouch()`; only those five known fields are copied. Missing core
@@ -255,3 +262,24 @@ Offline validation: `node scripts/smoke-payment-outcomes.mjs`, `node scripts/smo
 - `chat_need_login_show`: `source=send`.
 
 Reconfirm shown reasons: resume for an existing profile, signin otherwise. Continue carries no event-specific properties and fires immediately before login after validation. No profile data is captured. Generate gate visibility is captured once per hidden-to-visible transition; selection is optional and limited to preset-5 / preset-20 / preset-50. Blocked is emitted only on an attempted submit shortfall. Clear uses surface generate or chat, reason button or (Generate only) example_deselect, and does not emit prompt_edited. Chat entry sources: generate_banner, tab, panel_show; AI-plan entry remains ai_plan_click. Plan readiness carries no content. Login gate source: send. Billing accepts generate_tip and quota_tip; task cards retain quota. Suggested preselection emits no package selection. All hooks fail open.
+
+## Engagement sampling (default off)
+
+`VS_ANALYTICS_CONFIG.sampleNeverLoggedInEngagement` defaults to `false` in both
+committed and generated config; existing boolean overrides are preserved.
+`window.VS_ANALYTICS_SAMPLE_NEVER_LOGGED_IN_ENGAGEMENT` takes precedence.
+When true, only never-logged-in installs’ `app_open` / `surface_open` use a
+one-third device sample (`sample_rate=0.333`). `login_success` persists
+`has_logged_in_once=true`; logout retains it, with no account identifier.
+Login, generation, quota and payment remain full volume. When off, engagement
+has no `sample_rate`. Sampled counts need inverse-rate weighting; funnels
+mixing sampled opens and full-volume conversions require care.
+
+Both samples use the pure uint32 hash: strip hyphens, lowercase, start n=0,
+then `n=(n*33+charCode)>>>0`. PWA sends when n%100<10, engagement when n%3=0.
+Unsampled offers are still marked handled for the session. Only numeric 0.1,
+0.333 or 1 pass the sample-rate whitelist. Initial surfaces share the safe
+surface enum; previous session identifiers share the 80-character limit.
+
+`example_click` records explicit chip clicks only (`opts.userClick === true`).
+Automatic Generate preset filling emits no click. Chat chip behavior is unchanged.

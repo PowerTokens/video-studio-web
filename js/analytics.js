@@ -49,6 +49,7 @@
   };
 
   var ALLOWED_PROPS = {
+    initial_surface: true, prev_session_id: true, prev_duration_ms: true, prev_active_ms: true, sample_rate: true,
     reason: true,
     example_id: true, return_reason: true, device_class: true, os: true, browser: true, text_len_bucket: true, from_example: true, prompt_edited: true, prompt_matches_example: true, is_repeat: true, after_success: true, is_pwa: true, is_in_app_browser: true, quota_spent: true, quota_estimate: true,
     platform: true, app_version: true, session_id: true, install_id: true,
@@ -120,7 +121,7 @@
   var SESSION_IDLE_MS = 30 * 60 * 1000;
   var LIB_NAME = 'video-studio-web-analytics';
   var LIB_VERSION = '1.0.0';
-  var APP_VERSION = 'web-1.21';
+  var APP_VERSION = 'web-1.22';
   var LS_STATE = 'vsw.analytics.state';
   var CONSENT_UNSET = 'unset';
   var CONSENT_GRANTED = 'granted';
@@ -208,6 +209,7 @@
       if (!Object.prototype.hasOwnProperty.call(src, key)) continue;
       if (FORBIDDEN[key] || !ALLOWED_PROPS[key]) continue;
       value = src[key];
+      if ((key === 'initial_surface' || key.indexOf('prev_') === 0) && event !== 'app_open') continue;
       if (key === 'reason' && !((event === 'payment_reconfirm_shown' && ['resume', 'signin'].includes(value)) || (event === 'prompt_clear' && (value === 'button' || (src.surface === 'generate' && value === 'example_deselect'))))) continue;
       if (key === 'auth_reason' && (event !== 'login_failed' || !['state_mismatch', 'missing_verifier', 'missing_code', 'token_exchange_failed', 'userinfo_failed', 'invalid_grant', 'invalid_request', 'unauthorized_client', 'pkce_unsupported', 'access_denied', 'network', 'timeout', 'unavailable'].includes(value))) continue;
       var diagnosticEnums = {fail_stage:['transport','response','checkout'], message_category:['absent','authentication','other-redacted'], redirect_protocol:['https','http','other','invalid'], redirect_host:['gateway.powerwinpay.com','powertokens.ai','www.powertokens.ai','www.paypal.com','paypal.com','unlisted','invalid']};
@@ -230,10 +232,10 @@
       } else if (key === 'channel') {
         if (value !== 'limeng' && value !== 'paypal') continue;
       } else if (key === 'error_code') value = normalizeErrorCode(value);
-      else if (key === 'surface') {
+      else if (key === 'surface' || key === 'initial_surface') {
         value = String(value || '').trim().toLowerCase();
         if (!SAFE_SURFACES[value]) continue;
-      } else if (key === 'duration_ms' || key === 'active_ms') {
+      } else if (key === 'duration_ms' || key === 'active_ms' || key === 'prev_duration_ms' || key === 'prev_active_ms') {
         value = parseInt(value, 10);
         if (!isFinite(value) || value < 0) continue;
         value = Math.floor(value);
@@ -267,7 +269,9 @@
       } else if (key === 'cta_kind') {
         value = String(value || '').trim();
         if (!SAFE_CTA_KIND[value]) continue;
-      } else if (key === 'generation_id' || key === 'chat_id' || key === 'session_id' || key === 'install_id' || key === 'app_version' || key === 'platform') {
+      } else if (key === 'sample_rate') {
+        if (typeof value !== 'number' || [0.1, 0.333, 1].indexOf(value) < 0) continue;
+      } else if (key === 'prev_session_id' || key === 'generation_id' || key === 'chat_id' || key === 'session_id' || key === 'install_id' || key === 'app_version' || key === 'platform') {
         text = String(value || '').trim();
         if (!text || text.length > 80) continue;
         value = text;
@@ -294,6 +298,15 @@
   var flushing = false;
   var openingAppOpen = false;
   var booted = false;
+  var pageStartedAt = 0;
+  var currentSurface = 'generate';
+  function installHash(id) {
+    var n = 0;
+    String(id).replace(/-/g, '').toLowerCase().split('').forEach(function (ch) {
+      n = (n * 33 + ch.charCodeAt(0)) >>> 0;
+    });
+    return n;
+  }
 
   function loadState() {
     var saved = safeGet(LS_STATE);
@@ -304,7 +317,9 @@
       state.session_started_at = saved.session_started_at || 0;
       state.last_activity = saved.last_activity || 0;
       state.app_open_session = saved.app_open_session || '';
-      state.queue = Array.isArray(saved.queue) ? saved.queue : [];
+      state.queue = Array.isArray(saved.queue) ? saved.queue.filter(function (item) { return item.event !== 'session_end'; }) : [];
+      state.has_logged_in_once = saved.has_logged_in_once === true;
+      ['prev_session_id', 'prev_duration_ms', 'prev_active_ms'].forEach(function (key) { if (saved[key] != null) state[key] = saved[key]; });
       state.generation_seen = saved.generation_seen || {};
       state.account_distinct_id = '';
       state.login_success_token = saved.login_success_token || '';
@@ -358,6 +373,7 @@
     if (host && !ALLOWED_INGEST_HOSTS[host]) host = '';
     if (!host) host = 'https://us.i.posthog.com';
     return {
+      sampleNeverLoggedInEngagement: typeof root.VS_ANALYTICS_SAMPLE_NEVER_LOGGED_IN_ENGAGEMENT === 'boolean' ? root.VS_ANALYTICS_SAMPLE_NEVER_LOGGED_IN_ENGAGEMENT : cfg.sampleNeverLoggedInEngagement === true,
       projectKey: key,
       host: host,
       environment: sanitizeEnvironment(root.VS_ANALYTICS_ENVIRONMENT || cfg.environment) || 'production',
@@ -425,26 +441,9 @@
     if (!state.install_id) return false;
     var times = finalizeActive(endAt || now());
     state.session_end_id = sessionId;
-    var props = {
-      duration_ms: times.duration_ms,
-      active_ms: times.active_ms,
-      session_id: sessionId,
-      install_id: state.install_id,
-      app_version: APP_VERSION,
-      platform: PLATFORM
-    };
-    var cfgNow = config();
-    var envName = sanitizeEnvironment(cfgNow.environment);
-    if (envName) props.environment = envName;
-    var runId = sanitizeTestRunId(cfgNow.testRunId);
-    if (runId) props.test_run_id = runId;
-    var item = {
-      event: 'session_end',
-      distinct_id: state.install_id,
-      properties: props,
-      timestamp: new Date(endAt || now()).toISOString()
-    };
-    if (hasDestination()) enqueue(item);
+    state.prev_session_id = sessionId;
+    state.prev_duration_ms = times.duration_ms;
+    state.prev_active_ms = times.active_ms;
     persist();
     return true;
   }
@@ -491,7 +490,7 @@
     // Fresh boot / crash: end an unterminated previous session before app_open.
     if (consentState() !== CONSENT_GRANTED) return false;
     var sid = state.session_id;
-    if (!sid || state.session_end_id === sid) return false;
+    if (!sid || state.session_end_id === sid || state.session_started_at >= pageStartedAt) return false;
     var endAt = state.last_activity || state.session_started_at || now();
     enqueueSessionEnd(endAt, sid);
     return true;
@@ -610,6 +609,7 @@
 
   function ensureLoaded() {
     if (booted) return;
+    pageStartedAt = now();
     loadState();
     booted = true;
   }
@@ -630,9 +630,24 @@
     if (!sessionId || !state.install_id) return false;
     if (event !== 'app_open' && event !== 'session_end' && !openingAppOpen && state.app_open_session !== sessionId) {
       openingAppOpen = true;
-      try { captureAppOpen(); } finally { openingAppOpen = false; }
+      try { captureAppOpen(event === 'surface_open' ? clean.surface : currentSurface); } finally { openingAppOpen = false; }
     }
     if (!acceptUnique(event, clean)) return false;
+    if (event === 'login_success') state.has_logged_in_once = true;
+    delete clean.sample_rate;
+    if (event === 'app_open') {
+      if (state.prev_session_id) {
+        Object.assign(clean, sanitize('app_open', {prev_session_id: state.prev_session_id, prev_duration_ms: state.prev_duration_ms, prev_active_ms: state.prev_active_ms}));
+        delete state.prev_session_id; delete state.prev_duration_ms; delete state.prev_active_ms;
+      }
+    }
+    var rate = event === 'pwa_offer_shown' ? 0.1 :
+      ((event === 'app_open' || event === 'surface_open') && config().sampleNeverLoggedInEngagement && !state.has_logged_in_once ? 0.333 : null);
+    persist();
+    if (rate) {
+      if (rate === 0.1 ? installHash(state.install_id) % 100 >= 10 : installHash(state.install_id) % 3 !== 0) return false;
+      clean.sample_rate = rate;
+    }
     var family = event.indexOf('generation_') === 0 ? 'generation' : event.indexOf('chat_') === 0 ? 'chat' : '';
     if (event === 'generation_start' || event === 'chat_submit') { clean.is_repeat = !!state[family + '_started']; clean.after_success = !!state[family + '_succeeded']; state[family + '_started'] = (state[family + '_started'] || 0) + 1; }
     if (event === 'generation_success' || event === 'chat_success') state[family + '_succeeded'] = (state[family + '_succeeded'] || 0) + 1;
@@ -657,8 +672,13 @@
     return true;
   }
 
-  function captureAppOpen() {
-    var ok = track('app_open', {});
+  function captureAppOpen(surface) {
+    surface = SAFE_SURFACES[surface] ? surface : currentSurface;
+    currentSurface = surface;
+    if (state.app_open_session !== state.session_id) {
+      state.surfaces_seen[state.session_id] = [surface];
+    }
+    var ok = track('app_open', {initial_surface: surface});
     maybeStandaloneLaunch();
     return ok;
   }
@@ -788,6 +808,7 @@
   }
 
   function notifySurfaceOpen(surface) {
+    if (SAFE_SURFACES[surface]) currentSurface = surface;
     return track('surface_open', { surface: surface });
   }
 
@@ -998,7 +1019,8 @@
     deps = options || {};
     if (deps.appVersion) APP_VERSION = String(deps.appVersion);
     bootMode = deps.page === 'download' ? 'download' : 'app';
-    if (!booted) loadState();
+    if (!booted) { pageStartedAt = now(); loadState(); }
+    if (SAFE_SURFACES[deps.initialSurface]) currentSurface = deps.initialSurface;
     booted = true;
     if (bootMode !== 'download') bindLifecycle();
     if (consentState() === CONSENT_GRANTED) {
@@ -1019,6 +1041,7 @@
   }
 
   var api = {
+    installHash: installHash,
     EVENTS: EVENTS,
     ALLOWED_PROPS: ALLOWED_PROPS,
     FORBIDDEN: FORBIDDEN,
@@ -1091,6 +1114,7 @@
       exampleCycles = {};
       funnelContext = {};
       booted = false;
+      pageStartedAt = 0; currentSurface = 'generate';
       flushing = false;
       flushTimer = null;
       deps = {};
