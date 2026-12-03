@@ -22,7 +22,7 @@ async function loadChromium() {
       if (mod.chromium) return mod.chromium;
     } catch (err) { last = err; }
   }
-  throw last || new Error('playwright-core not found');
+  return null;
 }
 
 async function chromePath() {
@@ -39,7 +39,11 @@ async function chromePath() {
   return undefined;
 }
 
-const { chromium } = { chromium: await loadChromium() };
+const chromium = await loadChromium();
+if (!chromium) {
+  console.log('smoke-error-actions: skipped (playwright-core not installed)');
+  process.exit(0);
+}
 const out=process.env.ACCEPT_DIR || '/tmp/error-topup-accept';
 await mkdir(out,{recursive:true});
 const server=createServer(async(req,res)=>{try {const path=resolve('.','.'+new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html'));const body=await readFile(path);res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.html':'text/html'})[extname(path)]||'application/octet-stream');res.end(body);}catch{res.writeHead(404);res.end();}}).listen(0,'127.0.0.1');
