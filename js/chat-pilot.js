@@ -35,6 +35,10 @@
   var busy = false;  var currentChatId = '';
 
   var sessionStarted = false;
+  // Set when the server refused a chat turn for credits; cleared once the balance goes up.
+  var quotaBlocked = false;
+  var quotaBlockedAt = null;
+  var PENDING_EXAMPLE_KEY = 'vsw.chat.pendingExample';
 
   function store() {
     return (root.VSApi && root.VSApi.store) || {
@@ -912,18 +916,78 @@
     track('chat_session_start', {});
   }
 
+  /** Why a chat turn cannot run right now: 'signin', 'credits' or null. */
+  function chatGate() {
+    if (!deps) return null;
+    if (deps.isLoggedIn && !deps.isLoggedIn()) return 'signin';
+    var credits = deps.getCredits ? deps.getCredits() : null;
+    if (quotaBlocked && typeof credits === 'number' && typeof quotaBlockedAt === 'number' && credits > quotaBlockedAt) {
+      quotaBlocked = false;
+      quotaBlockedAt = null;
+    }
+    if (quotaBlocked) return 'credits';
+    // Below the cheapest video the server refuses chat turns too (seen as a slow 402); ask for a top-up first.
+    if (typeof credits === 'number') {
+      var floor = estimateCredits(CHEAP_DEFAULT);
+      if (credits <= 0 || (typeof floor === 'number' && credits < floor)) return 'credits';
+    }
+    return null;
+  }
+
+  /** Inline banner above the composer: sign in / add credits, shown before the user types. */
+  function renderGate() {
+    var box = $('chat-gate');
+    if (!box) return null;
+    var gate = chatGate();
+    box.hidden = !gate;
+    box.setAttribute('data-gate', gate || '');
+    if (!gate) return null;
+    var text = $('chat-gate-text');
+    var btn = $('chat-gate-btn');
+    var textKey = gate === 'signin' ? 'chat_gate_signin' : 'chat_gate_credits';
+    var btnKey = gate === 'signin' ? 'chat_login_confirm' : 'topup_btn';
+    if (text) { text.textContent = t(textKey); text.setAttribute('data-i18n', textKey); }
+    if (btn) {
+      btn.textContent = t(btnKey);
+      btn.setAttribute('data-i18n', btnKey);
+      if (!btn._vswGateBound) {
+        btn._vswGateBound = true;
+        btn.addEventListener('click', function () {
+          var current = chatGate();
+          if (current === 'signin') { saveBridgeDraft(); if (deps.promptLogin) deps.promptLogin(); }
+          else if (current === 'credits' && deps.openPayment) deps.openPayment();
+        });
+      }
+    }
+    return gate;
+  }
+
+  function pulseGate() {
+    var box = $('chat-gate');
+    if (!box || box.hidden) return;
+    box.classList.remove('is-pulse');
+    void box.offsetWidth;
+    box.classList.add('is-pulse');
+    setTimeout(function () { box.classList.remove('is-pulse'); }, 1400);
+  }
+
   function requireLoginForChat(source) {
     if (deps.isLoggedIn && deps.isLoggedIn()) return true;
+    // Keep the draft in the composer; the banner above it carries the sign-in button.
     saveBridgeDraft();
-    var tip = appendBubble('assistant', t('chat_need_login'));
-    if (tip && deps.promptLogin) {
-      var confirm = el('button', 'btn btn-accent chat-login-confirm', t('chat_login_confirm'));
-      confirm.type = 'button';
-      confirm.addEventListener('click', function () { saveBridgeDraft(); deps.promptLogin(); });
-      tip.bubble.appendChild(confirm);
-    }
+    renderGate();
+    pulseGate();
     track('chat_need_login_show', { source: source || 'send' });
     if (deps.onNeedLogin) deps.onNeedLogin(source || 'send');
+    return false;
+  }
+
+  /** Known empty balance: stop before the request instead of waiting for a 402. */
+  function requireCreditsForChat() {
+    if (chatGate() !== 'credits') return true;
+    saveBridgeDraft();
+    renderGate();
+    pulseGate();
     return false;
   }
 
@@ -953,9 +1017,11 @@
     // A local plan skips Flash, but it is still a chat turn. Gate it like Send
     // before any user bubble, ready reply, plan card, or model call.
     if (deps.isLoggedIn && !deps.isLoggedIn()) {
-      $('chat-input').value = ($('chat-input').value ? $('chat-input').value + '\n\n' : '') + t('example_' + id + '_label') + '\n' + (planPromptForExample(id) || t('example_' + id + '_prompt'));
+      // Remember the chip and show it after sign-in; do not paste the long shot prompt into the composer.
+      try { sessionStorage.setItem(PENDING_EXAMPLE_KEY, id); } catch (ePend) { /* storage unavailable */ }
     }
     if (!requireLoginForChat('example')) return;
+    try { sessionStorage.removeItem(PENDING_EXAMPLE_KEY); } catch (ePend2) { /* storage unavailable */ }
     ensureSession();
     if (root.VSAnalytics) root.VSAnalytics.notifyExampleClick('chat', id);
     // The user picks a title; PT supplies the shootable content in its turn.
@@ -1236,6 +1302,12 @@
           ? t('err_quota')
           : t('chat_flash_error', detail || t('chat_flash_unknown'));
     appendBubble('assistant', msg);
+    if (quota && !auth) {
+      quotaBlocked = true;
+      var creditsNow = deps.getCredits ? deps.getCredits() : null;
+      quotaBlockedAt = typeof creditsNow === 'number' ? creditsNow : null;
+      renderGate();
+    }
     var mount = $('chat-plan-mount');
     if (!mount) return;
     var actions = el('div', 'chat-fallback-actions');
@@ -1249,6 +1321,11 @@
         else if (deps.openPayment) deps.openPayment();
       });
       actions.appendChild(action);
+    }
+    // Out of credits: retry, expand and Classic Generate would all hit the same wall.
+    if (quota && !auth) {
+      mount.appendChild(actions);
+      return;
     }
 
     var retry = el('button', 'btn btn-accent', t('chat_retry'));
@@ -1407,6 +1484,7 @@
     var text = String(input.value || '').trim();
     if (!text) return;
     if (!requireLoginForChat('send')) return;
+    if (!requireCreditsForChat()) return;
     ensureSession();
     var bucket = text.length < 40 ? 'short' : (text.length < 120 ? 'mid' : 'long');
     track('chat_user_message', { len_bucket: bucket });
@@ -1541,6 +1619,7 @@
 
   function refreshUi() {
     applyChrome();
+    renderGate();
 
     // Chip click freezes title, blurb, and shot prompt. Chrome [data-i18n] updates
     // on setLang; these copies do not, so a Chinese boot stays Chinese after a switch.
@@ -1629,6 +1708,18 @@
     applyChrome();
     bindUi();
     if (isEnabled() && !restoreConversation()) resetConversation();
+    renderGate();
+    resumePendingExample();
+  }
+
+  /** After a sign-in round trip, show the example chip the visitor tapped while signed out. */
+  function resumePendingExample() {
+    var id = null;
+    try { id = sessionStorage.getItem(PENDING_EXAMPLE_KEY); } catch (e) { return; }
+    if (!id || EXAMPLE_IDS.indexOf(id) < 0) return;
+    if (!(deps.isLoggedIn && deps.isLoggedIn())) return;
+    try { sessionStorage.removeItem(PENDING_EXAMPLE_KEY); } catch (e2) { /* ignore */ }
+    onExample(id);
   }
 
   function startFromGenerate(prompt) {
@@ -1661,6 +1752,7 @@
       // Greeting already in resetConversation; mark entry when panel opens first time
       track('chat_entry_click', { source: 'panel_show' });
     }
+    renderGate();
     scrollThread();
   }
 
@@ -1683,6 +1775,7 @@
     planCardShowsVideoCreditSoft: planCardShowsVideoCreditSoft,
     renderPlanCard: renderPlanCard,
     presentExample: onExample,
+    renderGate: renderGate,
     resetConversation: resetConversation
   };
 })(window);

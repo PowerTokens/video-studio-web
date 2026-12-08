@@ -6,16 +6,17 @@ function fn(name) { const start=src.indexOf('  function '+name+'('); assert(star
 const nodes = new Map();
 const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',hidden:false,disabled:false,textContent:'',classList:{contains:()=>false},setAttribute(){}});return nodes.get(id);};
 let have=1, events=0, saved=null;
-const ctx=vm.createContext({$:node,genBusy:false,oauthCredits:()=>have,show:(n,on)=>n.hidden=!on,t:(k,...a)=>k+' '+a.join(' '),localeNum:String,suggestedPackage:5,gen:{prompt:'x'.repeat(10000)},savedGenForm:null,allowDefaultPreset:true,previewPresetId:'shopping',aiPlanSource:false,window:{VSAnalytics:{notifyPromptEdited(){},notifyExampleClick(){events++;}}},saveGen(){saved=JSON.parse(JSON.stringify(ctx.gen));},setExampleActive(){ctx.active=false;},clearAiPlanReview(){},fitGenPrompt(){}});
-vm.runInContext(fn('syncGenerateAvailability'),ctx);
-ctx.syncGenerateAvailability(500);assert.equal(node('gen-submit').disabled,true);assert.equal(node('gen-insufficient').hidden,false);assert.match(node('gen-insufficient-body').textContent,/1 500/);
+const ctx=vm.createContext({$:node,genBusy:false,A:{getKey:()=>'fake-key',store:{get:(k,d)=>d}},O:{isLoggedIn:()=>true},renderStatus(){},renderHeaderPill(){},oauthCredits:()=>have,show:(n,on)=>n.hidden=!on,t:(k,...a)=>k+' '+a.join(' '),localeNum:String,suggestedPackage:5,gen:{prompt:'x'.repeat(10000)},savedGenForm:null,allowDefaultPreset:true,previewPresetId:'shopping',aiPlanSource:false,window:{VSAnalytics:{notifyPromptEdited(){},notifyExampleClick(){events++;}}},saveGen(){saved=JSON.parse(JSON.stringify(ctx.gen));},setExampleActive(){ctx.active=false;},clearAiPlanReview(){},fitGenPrompt(){}});
+vm.runInContext(fn('isLoginKey')+fn('hadSignedIn')+fn('genGate')+fn('renderSigninGate')+fn('syncGenerateAvailability'),ctx);
+// Generate stays clickable; the reason and the top-up sit under it.
+ctx.syncGenerateAvailability(500);assert.equal(node('gen-submit').disabled,false);assert.equal(ctx.lastGenGate,'credits');assert.equal(node('gen-insufficient').hidden,false);assert.match(node('gen-insufficient-body').textContent,/1 500/);
 have=1000;ctx.syncGenerateAvailability(500);assert.equal(node('gen-submit').disabled,false);assert.equal(node('gen-insufficient').hidden,true);assert.equal(events,0);
 have=null;ctx.syncGenerateAvailability(500);assert.equal(node('gen-submit').disabled,false);ctx.syncGenerateAvailability(null);assert.equal(node('gen-submit').disabled,false);
 vm.runInContext(fn('clearGenPrompt'),ctx);node('gen-prompt').value=ctx.gen.prompt;ctx.clearGenPrompt();assert.equal(saved.prompt,'');assert.equal(node('gen-preset-preview').hidden,true);assert.equal(ctx.allowDefaultPreset,false);
 vm.runInContext(fn('applyExample'),ctx);ctx.applyExample('shopping','gen',{classList:{contains:()=>true}});assert.equal(saved.prompt,'');assert.equal(events,0);
 ctx.EXAMPLE_IDS=['shopping'];ctx.document={querySelector:()=>({})};ctx.examplePrompt=()=>'';
 vm.runInContext(fn('maybeDefaultGenPreset'),ctx);
-let applied=0;ctx.applyExample=()=>applied++;ctx.gen={prompt:''};ctx.allowDefaultPreset=false;ctx.maybeDefaultGenPreset();assert.equal(applied,0);ctx.allowDefaultPreset=true;ctx.maybeDefaultGenPreset();assert.equal(applied,1);
+let applied=0;ctx.applyExample=()=>applied++;ctx.gen={prompt:''};ctx.allowDefaultPreset=false;ctx.maybeDefaultGenPreset();assert.equal(applied,0);ctx.allowDefaultPreset=true;ctx.maybeDefaultGenPreset();assert.equal(applied,0,'empty prompt stays empty (placeholder + preset chips)');
 for(const lang of ['zh','en','es','pt','ja','ko']) {
  const pack={};vm.runInNewContext(readFileSync('js/lang/'+lang+'.js','utf8'),{VSI18n:{register:(l,m,v)=>Object.assign(pack,v)}});
  for(const key of ['oauth_login','oauth_credits_expired','credits_insufficient','credits_insufficient_tip','credits_insufficient_suggest','prompt_clear'])assert.doesNotMatch(pack[key],/官网|official site|sitio oficial|site oficial|公式サイト|공식 사이트/i);
@@ -56,11 +57,14 @@ assert.match(chatSrc,/track\('chat_need_login_show', \{ source: source \|\| 'sen
 const submitSource=src.slice(src.indexOf('  async function submitGen() {'),src.indexOf('\n  function ',src.indexOf('  async function submitGen() {')+1));
 let refreshed=0, remembered=0, videoPosts=0;
 const disk2={oauth_token:{expires_at:1}};
-const pre=vm.createContext({genBusy:false,clearAiPlanReview(){},$:node,show:(n,on)=>n.hidden=!on,A:{submit:async()=>{videoPosts++;throw Error('Unexpected POST /v1/videos');},getKey:()=> 'fake-key',store:{get:(k,d)=>disk2[k]??d}},O:{refreshProfile:async()=>{refreshed++;}},oauthCredits:()=>null,renderCredits(){},rememberIntendedGenerate(){remembered++;},t:k=>k});
-vm.runInContext(fn('needsOauthCredits')+submitSource,pre);
+const pre=vm.createContext({pulseGate(){},genBusy:false,clearAiPlanReview(){},$:node,show:(n,on)=>n.hidden=!on,A:{submit:async()=>{videoPosts++;throw Error('Unexpected POST /v1/videos');},getKey:()=> 'fake-key',store:{get:(k,d)=>disk2[k]??d}},O:{refreshProfile:async()=>{refreshed++;}},oauthCredits:()=>null,renderCredits(){},rememberIntendedGenerate(){remembered++;},t:k=>k});
+vm.runInContext(fn('isLoginKey')+fn('hadSignedIn')+fn('genGate')+fn('renderSigninGate')+fn('needsOauthCredits')+submitSource,pre);
 await pre.submitGen();assert.equal(refreshed,1);assert.equal(remembered,1);assert.equal(node('gen-signin').hidden,false);assert.equal(node('gen-insufficient').hidden,true);assert.equal(node('gen-error').hidden,true);assert.equal(videoPosts,0);
 const html=readFileSync('index.html','utf8');
-assert.match(html, /id="gen-signin" class="gen-insufficient" hidden role="status"><strong data-i18n="oauth_login"[\s\S]*?<p data-i18n="oauth_credits_expired"><\/p><button type="button" id="gen-signin-button" class="btn btn-accent" data-i18n="oauth_login"/);
+assert.match(html, /id="gen-signin" class="gen-insufficient gen-gate" hidden role="status"><strong data-i18n="gen_signin_title"[\s\S]*?<p id="gen-signin-body" data-i18n="gen_signin_body"><\/p><button type="button" id="gen-signin-button" class="btn btn-accent" data-i18n="oauth_login"/);
+// The gates and the estimate sit with the Generate button (same sticky block on phones and desktop).
+const bar=html.slice(html.indexOf('id="gen-sticky-bar"'),html.indexOf('id="gen-preview-desktop"'));
+for (const id of ['gen-cost','gen-submit','gen-insufficient','gen-signin']) assert.ok(bar.includes('id="'+id+'"'),id+' lives next to Generate');
 assert.match(src, /\$\('gen-signin-button'\)\.addEventListener\('click', function \(\) \{ startOauthLogin\('generate'\); \}\)/);
 let signInClick, loginSource;vm.runInNewContext(src.match(/    \$\('gen-signin-button'\)\.addEventListener\('click', function \(\) \{ startOauthLogin\('generate'\); \}\);/)[0],{$:()=>({addEventListener:(event,cb)=>{signInClick=cb;}}),startOauthLogin:source=>{loginSource=source;}});signInClick();assert.equal(loginSource,'generate');
 node('gen-signin').hidden=false;have=1000;ctx.syncGenerateAvailability(500);assert.equal(node('gen-signin').hidden,true);

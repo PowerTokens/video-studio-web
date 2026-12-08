@@ -44,7 +44,11 @@ for (const fallback of [false, true]) for (const manual of ['none', 'before', 'a
     c.A = api; c.genBusy = false; c.clearAiPlanReview = () => {};
     c.$ = () => ({}); c.show = () => {};
     c.promptForKeyOrLogin = () => { prompted = true; };
-    vm.runInContext(app.slice(start, end) + '\nsubmitGen();', c);
+    // Signed out with no key: the inline sign-in gate under Generate takes over.
+    c.O = c.VSOauth; c.rememberIntendedGenerate = () => {}; c.pulseGate = () => {};
+    c.renderSigninGate = (on) => { if (on) prompted = true; };
+    const gateFns = ['isLoginKey', 'genGate'].map(name => { const a = app.indexOf('  function ' + name + '('); return app.slice(a, app.indexOf('\n  }\n', a) + 4); }).join('\n');
+    vm.runInContext(gateFns + app.slice(start, end) + '\nsubmitGen();', c);
     assert.ok(prompted);
   }
   if (api.getKey()) await api.api('POST','/v1/videos',api.getKey(),{});

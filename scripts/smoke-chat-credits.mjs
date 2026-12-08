@@ -276,8 +276,10 @@ sandbox.__testChat.runFlash();
 await new Promise(resolve => setTimeout(resolve, 850));
 assert.ok(textsOf(mount).includes(quotaCopy));
 assert.doesNotMatch(textsOf(mount), /HTTP 402|insufficient_user_quota|pre-consume|FAKE_FIXTURE_ONLY|could not connect just now|没连上/);
+// Out of credits: only the top-up action; retry / expand / Classic Generate would hit the same wall.
+assert.ok(findButton(byId['chat-plan-mount'], 'topup_btn'), 'topup_btn offered on quota failure');
 for (const label of ['chat_retry', 'chat_use_draft', 'chat_goto_classic']) {
-  assert.ok(findButton(byId['chat-plan-mount'], label), label + ' remains available');
+  assert.equal(findButton(byId['chat-plan-mount'], label), null, label + ' hidden when credits are out');
 }
 for (const model of ['glm-4.5-air', 'deepseek-flash']) {
   mount.innerHTML = '';

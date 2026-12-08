@@ -8,6 +8,18 @@
 
   var lang = 'en';
   var EXAMPLE_IDS = ['shopping', 'canyon', 'seal', 'locker'];
+  // djb2 hashes of every preset prompt that has shipped (all languages, all versions).
+  var PRESET_PROMPT_HASHES = '00291be4,062e2828,072e2838,0a8180b4,0acea94d,0d4d2ff8,0fe8463e,1565594a,169efa67,1de24fc4,1e11b97a,2295e7f1,283baabd,2ff2f583,34c4c4dc,367d87cb,3804e9ee,3a52279f,3bde9095,3bed7714,3c6c2e1d,3e3546ff,46baf412,46f99725,49e161f1,4c5e7654,622e44e7,64f12f40,6af01b07,6b2a39b1,6bc4acc7,6c695f4b,72b0a76e,755f1f09,7c4b6307,8222b5c4,874f58c8,88aa0f03,8d11fee6,94ad1940,9a7ad3ab,ade6204c,b5211d2c,b858b817,babf1e2c,bd8badc6,bf2ae1b5,ca12ff3b,ded4ed7b,e21900ca,eeb77d85';
+  function promptHash(s) {
+    var h = 5381;
+    s = String(s || '').trim();
+    for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+    return ('0000000' + h.toString(16)).slice(-8);
+  }
+  function isBuiltInPresetPrompt(p) {
+    p = String(p || '').trim();
+    return !!p && PRESET_PROMPT_HASHES.indexOf(promptHash(p)) >= 0;
+  }
   /** Presets fill the prompt and duration/ratio/resolution only.
       They do not change the model, which stays at the default (Seedance 2.0 Mini) unless the user picks another. */
   var EXAMPLE_MODELS = {
@@ -366,6 +378,7 @@
     name = resolved.name;
     var invalid = resolved.invalid;
     TABS.forEach(function (n) { show($('panel-' + n), n === name); });
+    if (document.body && document.body.classList) document.body.classList.toggle('on-chat-tab', name === 'chat');
     document.querySelectorAll('.tabs [data-tab]').forEach(function (b) {
       var on = b.getAttribute('data-tab') === name;
       b.classList.toggle('active', on);
@@ -437,8 +450,10 @@
     statusEl.hidden = true;
     statusEl.textContent = '';
     list.hidden = false;
+    var signedIn = !!(O && O.isLoggedIn && O.isLoggedIn());
     keys.forEach(function (k, idx) {
       var isActive = k === active;
+      var fromLogin = isLoginKey(k);
       var li = document.createElement('li');
       li.className = 'key-pool-item' + (isActive ? ' is-active' : '');
       var select = document.createElement('button');
@@ -454,10 +469,16 @@
       code.textContent = '…' + A.keyHint(k);
       select.appendChild(radio);
       select.appendChild(code);
+      // Say where the key came from, so "Active" is never ambiguous next to the sign-in state.
+      var source = document.createElement('span');
+      source.className = 'key-pool-source';
+      source.textContent = fromLogin ? t('pool_from_signin') : t('pool_pasted');
+      select.appendChild(source);
       if (isActive) {
+        var expired = fromLogin && !signedIn;
         var tag = document.createElement('span');
-        tag.className = 'key-pool-active-tag';
-        tag.textContent = t('pool_active');
+        tag.className = 'key-pool-active-tag' + (expired ? ' is-expired' : '');
+        tag.textContent = expired ? t('pool_signin_expired') : t('pool_active');
         select.appendChild(tag);
       }
       var forget = document.createElement('button');
@@ -471,26 +492,51 @@
     });
   }
 
-  function renderKeyState() {
-    var key = A.getKey();
-    var block = currentKeyBlock();
+  /** True when this key was issued by PowerTokens sign-in (not pasted by hand). */
+  function isLoginKey(k) {
+    if (!k) return false;
+    var issued = A.store.get('login_only_keys', []);
+    return Array.isArray(issued) && issued.indexOf(k) >= 0;
+  }
+
+  /** This browser has signed in before (profile, token or a sign-in key is still stored). */
+  function hadSignedIn() {
+    return !!(A.store.get('oauth_profile', null) || A.store.get('oauth_token', null) || isLoginKey(A.getKey()));
+  }
+
+  /** Signed in and the known balance cannot cover the current estimate (or is empty). */
+  function creditsLow() {
+    var oc = oauthCredits();
+    if (typeof oc !== 'number') return false;
+    return lastGenGate === 'credits' || oc <= 0;
+  }
+
+  // Header pill: shown only when signed in (the header Sign-in button covers signed-out).
+  // Green "Ready" only when the balance can cover the current estimate; amber when it cannot.
+  function renderHeaderPill() {
     var loggedIn = !!(O && O.isLoggedIn && O.isLoggedIn());
     var keyBadge = $('key-badge');
     var keyBadgeText = $('key-badge-text');
-    if (keyBadge) {
-      // Header pill: red/green by PowerTokens login only (not local API-key presence).
-      keyBadge.hidden = false;
-      keyBadge.classList.toggle('is-ok', loggedIn);
-      keyBadge.classList.toggle('is-bad', !loggedIn);
-      keyBadge.classList.remove('is-warn', 'is-soft');
-      keyBadge.setAttribute('aria-hidden', 'false');
-      var title = loggedIn ? t('key_chip_ok') : t('key_chip_none');
-      keyBadge.title = title;
-      keyBadge.setAttribute('aria-label', title);
-      if (keyBadgeText) {
-        keyBadgeText.textContent = loggedIn ? t('key_status_ok') : t('key_status_signin');
-      }
+    if (!keyBadge) return;
+    var low = loggedIn && creditsLow();
+    keyBadge.hidden = !loggedIn;
+    keyBadge.classList.toggle('is-ok', loggedIn && !low);
+    keyBadge.classList.toggle('is-warn', low);
+    keyBadge.classList.toggle('is-bad', !loggedIn);
+    keyBadge.classList.remove('is-soft');
+    keyBadge.setAttribute('aria-hidden', loggedIn ? 'false' : 'true');
+    var title = !loggedIn ? t('key_chip_none') : low ? t('status_low_credits') : t('key_chip_ok');
+    keyBadge.title = title;
+    keyBadge.setAttribute('aria-label', title);
+    if (keyBadgeText) {
+      keyBadgeText.textContent = !loggedIn ? t('key_status_signin') : low ? t('key_status_low') : t('key_status_ok');
     }
+  }
+
+  function renderKeyState() {
+    var key = A.getKey();
+    var block = currentKeyBlock();
+    renderHeaderPill();
     renderKeyPoolList();
     renderNokeyBanner();
     renderStatus();
@@ -502,7 +548,13 @@
     var bar = $('statusbar');
     if (!bar) return;
     var running = A.loadTasks().filter(function (r) { return r.state === 'submitting' || r.state === 'queued' || r.state === 'running'; }).length;
-    bar.textContent = !A.getKey() ? t('status_ready') : running ? t('status_running', running) : t('status_idle');
+    var signed = !!(O && O.isLoggedIn && O.isLoggedIn());
+    var text;
+    if (running) text = t('status_running', running);
+    else if (lastGenGate === 'signin' || (!A.getKey() && !signed)) text = t('status_ready');
+    else if (signed && creditsLow()) text = t('status_low_credits');
+    else text = t('status_idle');
+    bar.textContent = text;
   }
 
   // Header "积分 / 充值" chip. Prefers OAuth userinfo credits; else VSApi balance stub when enabled.
@@ -664,6 +716,10 @@
         status.textContent = typeof profile.credits === 'number'
           ? (t('oauth_signed_in', sName) + ' · ' + t('oauth_credits', localeNum(profile.credits)))
           : t('oauth_signed_in', sName);
+      } else if (hadSignedIn()) {
+        // A sign-in key or profile is still stored: say the sign-in expired instead of a bare button.
+        status.hidden = false;
+        status.textContent = t('pool_signin_expired');
       } else {
         status.hidden = true;
         status.textContent = '';
@@ -712,7 +768,7 @@
   }
 
   function onNeedLoginForChat(source) {
-    toast(t('chat_need_login'));
+    // The inline chat banner explains it; a toast here covered the Send button.
     pulseLoginCta();
   }
 
@@ -949,8 +1005,12 @@
     duration: gen.duration || 5,
     resolution: gen.resolution || '720p',
     ratio: gen.ratio || '16:9',
-    prompt: gen.prompt || ''
+    prompt: gen.prompt || '',
+    v: 2
   };
+  // Forms saved before v2 may hold a preset that was filled in automatically (older ones mixed languages).
+  // Start those visitors on an empty prompt once; prompts they wrote or edited are kept.
+  if (savedGenForm && savedGenForm.v !== 2 && isBuiltInPresetPrompt(gen.prompt)) gen.prompt = '';
   var genNotice = '';
   var genImage = null; // {dataUrl, bytes}
   var openDetails = {};
@@ -1112,17 +1172,56 @@
     }
   }
 
-  /** Disable Generate when OAuth credits are known and below the estimate; point to billing chip. */
+  /** Why Generate cannot run right now: 'signin', 'credits' or null. */
+  function genGate(creditsNeeded) {
+    var signed = !!(O && O.isLoggedIn && O.isLoggedIn());
+    var key = A.getKey();
+    if (!signed && (!key || isLoginKey(key))) return 'signin';
+    var oc = oauthCredits();
+    if (typeof creditsNeeded === 'number' && typeof oc === 'number' && creditsNeeded > oc) return 'credits';
+    return null;
+  }
+
+  /** Sign-in gate copy: first-time visitors get a plain "sign in", returning ones "sign-in expired". */
+  function renderSigninGate(on) {
+    var box = $('gen-signin');
+    if (!box) return;
+    show(box, !!on);
+    var body = $('gen-signin-body');
+    if (body) {
+      var keyName = hadSignedIn() ? 'gen_signin_expired_body' : 'gen_signin_body';
+      body.setAttribute('data-i18n', keyName);
+      body.textContent = t(keyName);
+    }
+  }
+
+  function pulseGate(node) {
+    if (!node || node.hidden) return;
+    try { node.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* ignore */ }
+    node.classList.remove('is-pulse');
+    void node.offsetWidth;
+    node.classList.add('is-pulse');
+    window.setTimeout(function () { node.classList.remove('is-pulse'); }, 1400);
+  }
+
+  /**
+   * Keep Generate clickable; show the reason and the fix directly under it.
+   * Signed out → sign-in gate. Known credits below the estimate → top-up gate.
+   */
+  var lastGenGate = null;
   function syncGenerateAvailability(creditsNeeded) {
     var btn = $('gen-submit');
     var hint = $('gen-insufficient');
     var oc = oauthCredits();
-    if (typeof oc === 'number') show($('gen-signin'), false);
-    var insuff = typeof creditsNeeded === 'number' && typeof oc === 'number' && creditsNeeded > oc;
+    var gate = genGate(creditsNeeded);
+    lastGenGate = gate;
+    var insuff = gate === 'credits';
     if (btn && !genBusy) {
-      btn.disabled = !!insuff;
-      btn.title = insuff ? t('credits_insufficient') : '';
+      btn.disabled = false;
+      btn.title = insuff ? t('credits_insufficient') : gate === 'signin' ? t('gen_signin_title') : '';
     }
+    if (gate === 'signin') renderSigninGate(true);
+    else if (typeof oc === 'number' || A.getKey()) renderSigninGate(false);
     if (hint) {
       var newlyVisible = insuff && hint.hidden;
       show(hint, !!insuff);
@@ -1133,6 +1232,9 @@
         $('gen-insufficient-suggest').textContent = t('credits_insufficient_suggest', suggestedPackage, localeNum(suggestedPackage * 1000));
       }
     }
+    renderStatus();
+    renderHeaderPill();
+    try { if (window.VSChatPilot && window.VSChatPilot.renderGate) window.VSChatPilot.renderGate(); } catch (eGate) { /* ignore */ }
   }
 
   function notifyBillingClick(source) {
@@ -1382,14 +1484,8 @@
   /** On empty Generate prompt, select first preset via applyExample. If stored prompt still matches a preset, only restore chip + sample. */
   function maybeDefaultGenPreset() {
     var p = (gen.prompt || '').trim();
-    if (!p) {
-      if (!allowDefaultPreset) return;
-      allowDefaultPreset = false;
-      var id = EXAMPLE_IDS[0];
-      var btn = document.querySelector('#gen-example-chips .example-chip[data-example="' + id + '"]');
-      if (btn) applyExample(id, 'gen', btn, { skipScroll: true });
-      return;
-    }
+    // The prompt starts empty with a placeholder; presets stay one tap away as chips.
+    if (!p) { allowDefaultPreset = false; return; }
     for (var i = 0; i < EXAMPLE_IDS.length; i++) {
       var eid = EXAMPLE_IDS[i];
       var expected = t('example_' + eid + '_prompt');
@@ -1607,6 +1703,13 @@
     var errBox = $('gen-error');
     show(errBox, false);
     var key = A.getKey();
+    if (genGate(null) === 'signin') {
+      rememberIntendedGenerate();
+      show($('gen-insufficient'), false);
+      renderSigninGate(true);
+      pulseGate($('gen-signin'));
+      return;
+    }
     if (!key) { promptForKeyOrLogin(errBox); return; }
     if (needsOauthCredits() && oauthCredits() === null) {
       genBusy = true;
@@ -1620,7 +1723,8 @@
       if (oauthCredits() === null) {
         rememberIntendedGenerate();
         show($('gen-insufficient'), false);
-        show($('gen-signin'), true);
+        renderSigninGate(true);
+        pulseGate($('gen-signin'));
         return;
       }
     }
@@ -1632,7 +1736,8 @@
         try { if (window.VSAnalytics) window.VSAnalytics.track('credit_gate_blocked', {surface: 'generate'}); } catch (_) {}
         rememberIntendedGenerate();
         renderGenCost();
-        focusBillingChip();
+        pulseGate($('gen-insufficient'));
+        openInAppPayment('generate_tip', suggestedPackage);
         return;
       }
     } catch (ignoreCost) { /* ignore — generate still allowed if estimate fails */ }

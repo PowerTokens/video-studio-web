@@ -382,12 +382,17 @@ eachNode(document.getElementById('chat-thread'), function (node) {
 assert.equal(chips.length, 4, 'four example chips');
 chips.forEach(function (chip) { chip.click(); });
 const loggedOutThread = walkText(document.getElementById('chat-thread'));
-assert.ok(loggedOutThread.includes(I.t('en', 'chat_need_login')), 'logged-out example shows the login tip');
+const gateBox = document.getElementById('chat-gate');
+assert.equal(gateBox.hidden, false, 'logged-out chat shows the inline sign-in banner');
+assert.equal(document.getElementById('chat-gate-text').textContent, I.t('en', 'chat_gate_signin'), 'banner explains sign-in before Send');
+assert.ok(!loggedOutThread.includes(I.t('en', 'chat_need_login')), 'no extra tip bubble in the thread');
 assert.ok(!loggedOutThread.includes(I.t('en', 'chat_example_ready')), 'logged-out example does not append the ready reply');
 for (const id of ['shopping', 'canyon', 'seal', 'locker']) {
   assert.ok(!loggedOutThread.includes(I.t('en', 'chat_example_' + id + '_blurb')), 'logged-out example does not post ' + id);
 }
 assert.equal(findClass(document.getElementById('chat-plan-mount'), 'chat-plan-card'), null, 'logged-out example does not mount a plan card');
+assert.equal(document.getElementById('chat-input').value, '', 'logged-out example does not paste the shot prompt into the composer');
+assert.equal(storedDrafts['vsw.chat.pendingExample'], 'locker', 'last tapped example waits for sign-in');
 
 assert.deepEqual(loginCalls, ['example', 'example', 'example', 'example']);
 assert.equal(flashCalls, 0, 'logged-out example does not call Flash');
@@ -399,15 +404,10 @@ assert.ok(!walkText(document.getElementById('chat-thread')).includes('a cat on a
 assert.equal(flashCalls, 0, 'logged-out Send does not call Flash');
 while (timers.length) timers.shift()();
 assert.equal(oauthStarts, 0, 'Send and examples never start OAuth, even after timers run');
-const confirms = [];
-eachNode(document.getElementById('chat-thread'), node => {
-  if (String(node.className).split(' ').includes('chat-login-confirm')) confirms.push(node);
-});
-assert.equal(confirms.length, 5, 'each Send/example tip has a confirmation');
-for (const button of confirms) {
-  button.click();
-}
-assert.equal(oauthStarts, 5, 'only confirmation starts login');
+const gateBtn = document.getElementById('chat-gate-btn');
+assert.equal(gateBtn.textContent, I.t('en', 'chat_login_confirm'));
+gateBtn.click();
+assert.equal(oauthStarts, 1, 'only the banner confirmation starts login');
 assert.equal(storedDrafts['vsw.chat.bridgeDraft'], 'a cat on a windowsill');
 for (const code of ['zh', 'en', 'es', 'pt', 'ja', 'ko']) {
   assert.notEqual(I.t(code, 'chat_login_confirm'), 'chat_login_confirm');
@@ -466,13 +466,10 @@ pilot.init({ t: key => I.t('en', key), isLoggedIn: () => false,
   promptLogin() { oauthStarts++; } });
 document.getElementById('chat-send').click();
 while (timers.length) timers.shift()();
-assert.equal(oauthStarts, 5, 'fallback does not auto-login');
-let fallbackConfirm;
-eachNode(document.getElementById('chat-thread'), node => {
-  if (String(node.className).split(' ').includes('chat-login-confirm')) fallbackConfirm = node;
-});
-fallbackConfirm.click();
-assert.equal(oauthStarts, 6, 'fallback confirmation starts login');
+assert.equal(oauthStarts, 1, 'fallback does not auto-login');
+assert.equal(document.getElementById('chat-gate').hidden, false, 'fallback still shows the banner');
+document.getElementById('chat-gate-btn').click();
+assert.equal(oauthStarts, 2, 'fallback confirmation starts login');
 // Restore dependencies for the remaining signed-in checks.
 pilot.init({ t: key => I.t(lang, key), isLoggedIn: () => loggedIn,
   getKey: () => apiKey, getLang: () => lang, getCredits: () => null, onNeedLogin: source => loginCalls.push(source) });

@@ -1591,3 +1591,35 @@ dialog.payment-picker:focus, dialog.payment-picker:focus-visible { outline:none;
 .payment-auth-notice:not([hidden]) { display:block; padding:14px; margin:24px 0 12px; border:1px solid #b9dcd5; border-radius:10px; background:#eaf6f2; color:#234c45; line-height:1.5; }
 .payment-auth-notice p { margin:0 0 12px; }
 .payment-picker .payment-confirm { width:100%; min-height:44px; padding:12px; border:0; border-radius:8px; background:#267d70; color:white; font:inherit; white-space:normal; cursor:pointer; }
+
+/* ---------- conversion fixes: inline gates, cost by the button, clearer top-up wait ---------- */
+.gen-cost-inline { margin: 0 0 8px; text-align: center; width: 100%; font-weight: 600; color: var(--ink-2); }
+.gen-sticky-inner > .gen-gate { margin: 10px 0 0; flex: 1 1 100%; }
+.gen-gate.is-pulse, .chat-gate.is-pulse { box-shadow: 0 0 0 3px rgba(216, 181, 121, .55); transition: box-shadow .2s ease; }
+.chat-gate {
+  display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap;
+  margin: 0 0 10px; padding: 10px 12px;
+  border: 1px solid #d8b579; border-radius: 12px; background: #fff8eb; color: #513d20;
+  font-size: 13.5px; line-height: 1.5;
+}
+.chat-gate[hidden] { display: none; }
+.chat-gate p { margin: 0; flex: 1 1 220px; }
+.chat-gate .btn { flex: none; min-height: 36px; }
+/* On Chat the toast sits at the top so it never covers Send. */
+body.on-chat-tab .toast { top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; }
+.key-pool-source {
+  flex: none; font-size: 11.5px; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px;
+}
+.key-pool-active-tag.is-expired { color: #8a5a12; background: #fff4df; border-color: #e2bf7f; }
+.payment-waiting { margin: 16px 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.payment-waiting[hidden] { display: none; }
+.payment-picker .payment-waiting .payment-check {
+  background: #53b2a5; color: #1b293c; font-weight: 600; border-radius: 10px; padding: 12px;
+}
+.payment-picker .payment-cancel {
+  display: block; width: 100%; background: transparent; border: 1px solid #d5dde5;
+  border-radius: 10px; padding: 10px; color: #3c4f63;
+}
+.payment-reopen { text-align: center; color: #267d70; font-size: 13.5px; }
+.payment-reopen[hidden] { display: none; }

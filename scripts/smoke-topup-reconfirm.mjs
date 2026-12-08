@@ -31,7 +31,7 @@ for(const value of [{selection:'22',channel:'paypal',at:Date.now()-900001},{at:D
 c.VSPayment.show(opts);auth=true;await last('payment-buy').onclick();assert.equal(last('payment-auth-notice').hidden,false);assert.equal(last('payment-buy').hidden,true);assert.equal(last('payment-auth-notice').role,'status');assert.equal(failed.at(-1).error_code,'AUTH');assert.equal(opens,0);
 assert.deepEqual(Object.keys(JSON.parse(calls[0].opts.body)).sort(),['amount','package_id','payment_channel']);assert.deepEqual(Object.keys(calls[0].opts.headers).sort(),['Authorization','Content-Type']);
 const app=read('app'), extract=name=>app.slice(app.indexOf('  function '+name+'('),app.indexOf('\n  function ',app.indexOf('  function '+name+'(')+1));
-const header={};c.$=id=>header[id]??=(element('div'));c.O=c.VSOauth;c.show=(n,on)=>n.hidden=!on;c.t=k=>k;c.localeNum=String;c.renderNokeyBanner=()=>{};c.renderGenCost=()=>{};
+const header={};c.$=id=>header[id]??=(element('div'));c.O=c.VSOauth;c.show=(n,on)=>n.hidden=!on;c.t=k=>k;c.localeNum=String;c.renderNokeyBanner=()=>{};c.renderGenCost=()=>{};c.hadSignedIn=()=>false;
 vm.runInContext(extract('renderOauthAccount')+'\n'+extract('oauthCredits'),c);
 profile={name:'Fake',credits:99};
 for(const signed of [false,true]) {valid=signed;c.renderOauthAccount();assert.equal(header['header-oauth-login'].hidden,signed);assert.equal(header['oauth-account'].hidden,!signed);assert.equal(header['oauth-logout-btn'].hidden,!signed);assert.equal(c.oauthCredits(),signed?99:null);}

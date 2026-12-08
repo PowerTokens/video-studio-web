@@ -286,7 +286,7 @@ VSI18n.register('zh', {
   local_card: "本机保存",
   browser_badge: "仅保存在这个浏览器",
   no_repeat_key_note: "任务已提交、网络超时或提交结果不明确时，不会自动重复生成，避免重复扣费。",
-  status_ready: "就绪 · 登录 PowerTokens 即可开始",
+  status_ready: "登录 PowerTokens 即可开始",
   status_idle: "就绪",
   status_running: "就绪 · %d 个任务进行中",
   // Model descriptions (keep in sync with the desktop app's models.py)
@@ -299,7 +299,7 @@ VSI18n.register('zh', {
   model_desc_kling_v3: "Kling v3 支持文生视频与图生视频（首帧 / 尾帧），可选原生音频。时长 3–15 秒；可选 720p、1080p 或 4K 模式，需要更高输出分辨率时选用。",
   // Beginner preset cards + how-to (keep in sync with index.html data-i18n keys)
   examples_label: "试试预设",
-  examples_hint: "点卡片填入示例提示词，并自动对齐时长 / 比例 / 分辨率。默认是更省积分的短片预设。",
+  examples_hint: "点卡片填入示例提示词，并自动对齐时长 / 比例 / 分辨率。第一张是适合新手、更省积分的短片。",
   examples_filled: "已填入预设 — 可直接生成，也可再改。",
   examples_cleared: "已取消预设，可自行输入描述。",
   preset_sample_label: "示例效果",
@@ -420,4 +420,14 @@ VSI18n.register('zh', {
   dl_footer_feedback: '反馈: service@powertokens.ai',
   dl_star_ask: '如果这个应用对你有用，欢迎给 <a href="https://github.com/PowerTokens/video-studio" rel="noopener">GitHub 仓库</a> 点个星，方便更多人发现它。',
   dl_lang_label: '语言',
+  gen_signin_title: "登录后即可生成",
+  gen_signin_body: "登录 PowerTokens 后即可查看积分并生成视频，提示词会保留。",
+  gen_signin_expired_body: "登录已过期，请重新登录后查看积分并生成，提示词会保留。",
+  status_low_credits: "积分不够生成这条视频 · 充值后即可生成",
+  key_status_low: "积分不足",
+  chat_gate_signin: "登录或注册后即可和 PT 对话。会短暂离开此页，草稿会保留。",
+  chat_gate_credits: "积分不够生成视频了，充值后可继续和 PT 对话并生成。",
+  pool_from_signin: "登录获得",
+  pool_pasted: "手动粘贴",
+  pool_signin_expired: "登录已过期",
 });

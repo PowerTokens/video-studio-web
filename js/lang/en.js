@@ -281,7 +281,7 @@ VSI18n.register('en', {
   local_card: "Saved on this device",
   browser_badge: "Stored in this browser only",
   no_repeat_key_note: "Submitted, timed-out or unclear requests are never regenerated automatically, so you are not charged twice.",
-  status_ready: "Ready · Sign in with PowerTokens to get started",
+  status_ready: "Sign in with PowerTokens to get started",
   status_idle: "Ready",
   status_running: "Ready · %d tasks running",
   // Model descriptions (keep in sync with the desktop app's models.py)
@@ -415,4 +415,14 @@ VSI18n.register('en', {
   dl_footer_feedback: 'Feedback: service@powertokens.ai',
   dl_star_ask: 'If the app is useful, please star the <a href="https://github.com/PowerTokens/video-studio" rel="noopener">GitHub repository</a> — it helps other people find it.',
   dl_lang_label: 'Language',
+  gen_signin_title: "Sign in to generate",
+  gen_signin_body: "Sign in with PowerTokens to see your credits and generate. Your prompt is kept.",
+  gen_signin_expired_body: "Your sign-in has expired. Sign in again to see your credits and generate. Your prompt is kept.",
+  status_low_credits: "Not enough credits for this video · Add credits to generate",
+  key_status_low: "Low credits",
+  chat_gate_signin: "Sign in or register to chat with PT. You'll leave this page briefly; your draft stays.",
+  chat_gate_credits: "Your credits are too low to make a video. Add credits to chat with PT and generate.",
+  pool_from_signin: "From sign-in",
+  pool_pasted: "Pasted",
+  pool_signin_expired: "Sign-in expired",
 });

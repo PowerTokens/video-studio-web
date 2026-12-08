@@ -14,14 +14,14 @@
 <link rel="icon" type="image/png" href="assets/logo-88.png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" sizes="180x180">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/style.css?v=20261126-kbd">
-<link rel="preload" href="js/i18n.js?v=20261203-errorcopy" as="script">
+<link rel="stylesheet" href="css/style.css?v=20261208-conv">
+<link rel="preload" href="js/i18n.js?v=20261208-conv" as="script">
 <link rel="preload" href="js/models.js?v=20261203-errorcopy" as="script">
 <link rel="preload" href="js/api.js?v=20261203-errorcopy" as="script">
 <link rel="preload" href="js/utm.js?v=20261104-LoginGate" as="script">
 <link rel="preload" href="js/oauth.js?v=20261126-pay" as="script">
-<link rel="preload" href="js/chat-pilot.js?v=20261203-errorcopy" as="script">
-<link rel="preload" href="js/app.js?v=20261203-phreduce" as="script">
+<link rel="preload" href="js/chat-pilot.js?v=20261208-conv" as="script">
+<link rel="preload" href="js/app.js?v=20261208-conv" as="script">
 </head>
 <body>
 <noscript><div class="mock-banner">本页需要启用 JavaScript 才能生成视频。Please enable JavaScript.</div></noscript>
@@ -45,7 +45,7 @@
           <button type="button" id="oauth-logout" class="link link-small" data-i18n="oauth_logout">退出登录</button>
         </div>
         <a id="billing-chip" class="btn-credits credits-chip" href="https://powertokens.ai/zh-Hans/billing?utm_source=videostudio&utm_medium=web&utm_campaign=video-studio" target="_blank" rel="noopener" data-href="billing_url"><span id="billing-chip-text">积分充值</span></a>
-        <span id="key-badge" class="key-status-pill is-bad header-key-pill" title="登录后自动填入 Key" aria-label="登录后自动填入 Key"><span class="key-status-dot key-status-dot-bad" aria-hidden="true"></span><span class="key-status-dot key-status-dot-ok" aria-hidden="true"></span><span id="key-badge-text" class="key-status-text">去登录</span></span>
+        <span id="key-badge" class="key-status-pill is-bad header-key-pill" title="登录后自动填入 Key" aria-label="登录后自动填入 Key"><span class="key-status-dot key-status-dot-bad" aria-hidden="true"></span><span class="key-status-dot key-status-dot-warn" aria-hidden="true"></span><span class="key-status-dot key-status-dot-ok" aria-hidden="true"></span><span id="key-badge-text" class="key-status-text">去登录</span></span>
         <button type="button" id="header-oauth-login" class="btn btn-accent btn-small" data-i18n="oauth_login">登录 PowerTokens</button>
       </div>
     </div>
@@ -91,6 +91,7 @@
         <p id="chat-status" class="chat-status muted small" hidden></p>
       </div>
       <div class="chat-dock">
+        <div id="chat-gate" class="chat-gate" hidden role="status"><p id="chat-gate-text"></p><button type="button" id="chat-gate-btn" class="btn btn-accent btn-small"></button></div>
         <div class="chat-composer">
           <textarea id="chat-input" rows="3" data-i18n-ph="chat_input_ph" placeholder="回复 PT，聊聊你想拍的画面…"></textarea>
           <button type="button" id="chat-send" class="btn btn-accent chat-send" data-i18n="chat_send">发送</button>
@@ -183,22 +184,21 @@
               <select id="gen-ratio"></select>
             </div>
           </div>
-          <p id="gen-cost" class="muted small cost"></p>
-
           <p id="gen-error" class="error" hidden></p>
         </section>
       </div>
 
       <div class="col-right">
         <div class="col-right-stack">
-          <aside id="gen-insufficient" class="gen-insufficient" hidden role="status"><strong data-i18n="credits_insufficient">积分不足</strong><p id="gen-insufficient-body"></p><p id="gen-insufficient-suggest" class="gen-insufficient-suggest"></p><button type="button" id="gen-insufficient-topup" class="btn btn-accent" data-i18n="topup_btn">去充值</button></aside>
-          <aside id="gen-signin" class="gen-insufficient" hidden role="status"><strong data-i18n="oauth_login">登录 PowerTokens</strong><p data-i18n="oauth_credits_expired"></p><button type="button" id="gen-signin-button" class="btn btn-accent" data-i18n="oauth_login">登录 PowerTokens</button></aside>
           <div class="gen-sticky-bar" id="gen-sticky-bar">
             <div class="gen-sticky-inner">
+              <p id="gen-cost" class="muted small cost gen-cost-inline"></p>
               <div class="actions gen-primary-actions">
                 <button type="button" id="gen-submit" class="btn btn-accent" data-i18n="generate_btn">生成视频</button>
                 <button type="button" id="gen-stop" class="btn" data-i18n="stop_btn" hidden disabled>停止等待</button>
               </div>
+              <aside id="gen-insufficient" class="gen-insufficient gen-gate" hidden role="status"><strong data-i18n="credits_insufficient">积分不足</strong><p id="gen-insufficient-body"></p><p id="gen-insufficient-suggest" class="gen-insufficient-suggest"></p><button type="button" id="gen-insufficient-topup" class="btn btn-accent" data-i18n="topup_btn">去充值</button></aside>
+              <aside id="gen-signin" class="gen-insufficient gen-gate" hidden role="status"><strong data-i18n="gen_signin_title">登录后即可生成</strong><p id="gen-signin-body" data-i18n="gen_signin_body"></p><button type="button" id="gen-signin-button" class="btn btn-accent" data-i18n="oauth_login">登录 PowerTokens</button></aside>
             </div>
           </div>
           <div id="gen-preview-desktop"></div>
@@ -316,7 +316,7 @@
   <span><a href="mailto:service@powertokens.ai" data-i18n="footer_feedback">反馈: service@powertokens.ai</a></span>
 </footer>
 
-<div id="statusbar" class="statusbar" role="status">就绪 · 登录 PowerTokens 即可开始</div>
+<div id="statusbar" class="statusbar" role="status">登录 PowerTokens 即可开始</div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <div id="pwa-install-root">
@@ -387,7 +387,7 @@
   </div>
 </div>
 
-<script src="js/i18n.js?v=20261203-errorcopy"></script>
+<script src="js/i18n.js?v=20261208-conv"></script>
 <!-- Language packs are loaded on demand by the catalog in i18n.js. -->
 <script src="js/analytics-config.js?v=20261203-phreduce"></script>
 <script src="js/analytics.js?v=20261203-phreduce"></script>
@@ -396,10 +396,10 @@
 <script src="js/utm.js?v=20261104-LoginGate"></script>
 <script src="js/oauth.js?v=20261126-pay"></script>
   <script src="js/payment-packages.js?v=20261113-packages2"></script>
-  <script src="js/payment-copy.js?v=20261113-pay"></script>
-  <script src="js/payment.js?v=20261126-pay"></script>
-<script src="js/chat-pilot.js?v=20261203-errorcopy"></script>
-<script src="js/app.js?v=20261203-phreduce"></script>
+  <script src="js/payment-copy.js?v=20261208-conv"></script>
+  <script src="js/payment.js?v=20261208-conv"></script>
+<script src="js/chat-pilot.js?v=20261208-conv"></script>
+<script src="js/app.js?v=20261208-conv"></script>
 <script src="js/pwa-install.js?v=20261112-cta"></script>
 <script src="js/chat-layout.js?v=20261126-kbd"></script>
 </body>

@@ -271,8 +271,15 @@
     }
     clearIntent();
     updateSelection();
+    // UI-only: "Cancel / choose again" hides the wait for this order. The order stays tracked, so a late payment still lands.
+    var dismissedOrder = null;
+    function waiting() { return !!(active && active.order !== dismissedOrder); }
     var message = el('p', active ? c[6] : ''); message.className = 'payment-status'; message.setAttribute('role','status');
     var buy = el('button', c[5]); buy.className = 'payment-buy'; buy.hidden = false; buy.disabled = !!active;
+    var wait = el('div'); wait.className = 'payment-waiting'; wait.hidden = true;
+    var manual = el('button', c[7], wait); manual.type = 'button'; manual.className = 'payment-check';
+    var reopen = el('a', c[22], wait); reopen.className = 'payment-reopen'; reopen.target = '_blank'; reopen.rel = 'noopener'; reopen.hidden = true;
+    var cancel = el('button', c[21], wait); cancel.type = 'button'; cancel.className = 'payment-cancel';
     var notice = el('div'); notice.className = 'payment-auth-notice'; notice.hidden = true;
     notice.setAttribute('role', 'status');
     var noticeText = el('p', '', notice);
@@ -281,7 +288,7 @@
       var returning = !!O.getProfile();
       try { if (root.VSAnalytics) root.VSAnalytics.track('payment_reconfirm_shown', {reason: returning ? 'resume' : 'signin'}); } catch (_) {}
       noticeText.textContent = c[returning ? 17 : 19];
-      confirm.textContent = c[returning ? 18 : 20]; buy.hidden = true; notice.hidden = false;
+      confirm.textContent = c[returning ? 18 : 20]; buy.hidden = true; notice.hidden = false; wait.hidden = true;
     }
     confirm.onclick = function () {
       var intent = {selection:select.value, channel:channel.value, at:Date.now()};
@@ -294,18 +301,30 @@
       try { if (root.VSAnalytics) root.VSAnalytics.track('payment_reconfirm_continue', {}); } catch (_) {}
       options.login();
     };
-    var manual = el('button', c[7]); manual.className = 'payment-check';
     var links = el('div'); links.className = 'payment-links';
     var history = el('a', c[13], links); history.href = 'https://powertokens.ai/billing'; history.target = '_blank'; history.rel = 'noopener';
     var feedback = el('a', c[14] + ': service@powertokens.ai', links); feedback.href = 'mailto:service@powertokens.ai';
+    function syncWaiting() {
+      var on = waiting() && notice.hidden;
+      wait.hidden = !on;
+      buy.hidden = on || !notice.hidden;
+      buy.disabled = on;
+      if (!on) reopen.hidden = true;
+    }
     update = function (outcome) {
       if (outcome) message.textContent = outcome === 'success' ? c[9] : c[10];
-      buy.disabled = !!active;
+      else if (!waiting() && message.textContent === c[6]) message.textContent = '';
+      syncWaiting();
       if (outcome === 'success') options.refresh();
     };
     manual.onclick = function () { clearTimeout(timer); check(); };
+    cancel.onclick = function () {
+      if (active) dismissedOrder = active.order;
+      message.textContent = '';
+      syncWaiting();
+    };
     buy.onclick = async function () {
-      if (busy || active) return;
+      if (busy || waiting()) return;
       if (!O.isLoggedIn() || !O.getAccessToken()) { reconfirm(); return; }
       token = O.getAccessToken();
       var body;
@@ -328,8 +347,11 @@
         orders[active.order] = active;
         remember();
         message.textContent = c[6];
-        var link = el('a', c[5]); link.href = data.redirectUrl; link.target = '_blank'; link.rel = 'noopener';
+        // Only offer a link when the browser blocked the new tab; otherwise checkout is already open.
         if (checkout) checkout.location.replace(data.redirectUrl);
+        else { reopen.href = data.redirectUrl; reopen.hidden = false; }
+        syncWaiting();
+        if (!checkout) reopen.hidden = false;
         notify('checkout_opened', funnel);
         timer = setTimeout(check, 2500);
       } catch (error) { notify('failed', funnel, error.paymentDiagnostics || {error_code:'UNKNOWN'}); if (checkout) checkout.close(); if (error.paymentDiagnostics && error.paymentDiagnostics.error_code === 'AUTH') reconfirm(); else message.textContent = c[11]; buy.disabled = false; }
@@ -337,6 +359,9 @@
     };
     dialog.addEventListener('close', function () { clearIntent(); notify('dialog_closed', {}, {pending_checkout:!!active}); dialog.remove(); });
     document.body.appendChild(dialog); dialog.showModal();
+    // Signed out: say so up front instead of after Buy; the picked package is kept through sign-in.
+    if (!O.isLoggedIn() || !O.getAccessToken()) reconfirm();
+    syncWaiting();
     if (active) check();
   }
   root.VSPayment = {show:show, resumeIntent:resumeIntent, resume:resume, payload:payload, validRedirect:validRedirect};
