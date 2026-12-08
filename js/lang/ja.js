@@ -417,8 +417,9 @@ VSI18n.register('ja', {
   status_low_credits: "この動画にはクレジットが足りません · チャージすると生成できます",
   key_status_low: "クレジット不足",
   chat_gate_signin: "ログインまたは登録すると PT と会話できます。一時的にこのページを離れますが、下書きは保存されます。",
-  chat_gate_credits: "動画を作るにはクレジットが足りません。チャージすると PT との会話と生成を続けられます。",
   pool_from_signin: "ログインで取得",
   pool_pasted: "手動で貼り付け",
   pool_signin_expired: "ログイン期限切れ",
+  chat_free_busy: "無料のチャットモデルが混み合っています。数秒後にもう一度お試しください。",
+  chat_retry_short: "再試行",
 });

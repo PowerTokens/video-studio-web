@@ -417,8 +417,9 @@ VSI18n.register('ko', {
   status_low_credits: "이 영상을 만들기에 크레딧이 부족합니다 · 충전하면 생성할 수 있습니다",
   key_status_low: "크레딧 부족",
   chat_gate_signin: "로그인하거나 가입하면 PT와 대화할 수 있습니다. 잠시 이 페이지를 떠나지만 초안은 보관됩니다.",
-  chat_gate_credits: "영상을 만들기에 크레딧이 부족합니다. 충전하면 PT와 대화하고 생성할 수 있습니다.",
   pool_from_signin: "로그인으로 받음",
   pool_pasted: "직접 붙여넣음",
   pool_signin_expired: "로그인 만료",
+  chat_free_busy: "무료 채팅 모델이 혼잡합니다. 몇 초 후에 다시 시도해 주세요.",
+  chat_retry_short: "다시 시도",
 });

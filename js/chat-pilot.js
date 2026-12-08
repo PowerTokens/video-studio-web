@@ -35,9 +35,8 @@
   var busy = false;  var currentChatId = '';
 
   var sessionStarted = false;
-  // Set when the server refused a chat turn for credits; cleared once the balance goes up.
-  var quotaBlocked = false;
-  var quotaBlockedAt = null;
+  // Set by a user-clicked Retry after a "busy" reply: one short retry on the free model only.
+  var freeOnlyTurn = false;
   var PENDING_EXAMPLE_KEY = 'vsw.chat.pendingExample';
 
   function store() {
@@ -577,7 +576,10 @@
    * cheap-model allowlist (glm-4.7-flash first). Keep silent waits short so streaming feels snappy.
    */
   function chatCompletions(apiMessages, opts) {
-    var models = FLASH_MODELS.slice();
+    // Low or unknown balance, or a Retry after a free-model busy reply: free model only.
+    var freeOnly = !!freeOnlyTurn || !paidFallbackAllowed();
+    freeOnlyTurn = false;
+    var models = freeOnly ? [FLASH_MODEL] : FLASH_MODELS.slice();
     var modelIndex = 0;
     var attemptOnModel = 0;
     var maxAttemptsPerModel = 2;
@@ -629,6 +631,9 @@
           attemptOnModel = 0;
           return next();
         }
+        // Capacity / busy only; network drops and empty replies keep the generic copy.
+        if (freeOnly && retryable && res.kind !== 'NETWORK' && res.kind !== 'EMPTY') res.busyFree = true;
+        if (freeOnly) res.freeOnly = true;
         return res;
       });
     }
@@ -916,25 +921,28 @@
     track('chat_session_start', {});
   }
 
-  /** Why a chat turn cannot run right now: 'signin', 'credits' or null. */
+  /**
+   * Chat runs on the free model (glm-4.7-flash, price 0), so credits never gate a chat turn.
+   * Only a missing sign-in does: 'signin' or null.
+   */
   function chatGate() {
     if (!deps) return null;
     if (deps.isLoggedIn && !deps.isLoggedIn()) return 'signin';
-    var credits = deps.getCredits ? deps.getCredits() : null;
-    if (quotaBlocked && typeof credits === 'number' && typeof quotaBlockedAt === 'number' && credits > quotaBlockedAt) {
-      quotaBlocked = false;
-      quotaBlockedAt = null;
-    }
-    if (quotaBlocked) return 'credits';
-    // Below the cheapest video the server refuses chat turns too (seen as a slow 402); ask for a top-up first.
-    if (typeof credits === 'number') {
-      var floor = estimateCredits(CHEAP_DEFAULT);
-      if (credits <= 0 || (typeof floor === 'number' && credits < floor)) return 'credits';
-    }
     return null;
   }
 
-  /** Inline banner above the composer: sign in / add credits, shown before the user types. */
+  /**
+   * Paid fallback chat models are used only when the balance is known and covers the cheapest
+   * video. Low or unknown balance: stay on the free model (one short retry) and say it is busy.
+   */
+  function paidFallbackAllowed() {
+    var credits = deps && deps.getCredits ? deps.getCredits() : null;
+    if (typeof credits !== 'number') return false;
+    var floor = estimateCredits(CHEAP_DEFAULT);
+    return typeof floor === 'number' && credits >= floor;
+  }
+
+  /** Inline banner above the composer, shown before the user types while signed out. */
   function renderGate() {
     var box = $('chat-gate');
     if (!box) return null;
@@ -944,8 +952,8 @@
     if (!gate) return null;
     var text = $('chat-gate-text');
     var btn = $('chat-gate-btn');
-    var textKey = gate === 'signin' ? 'chat_gate_signin' : 'chat_gate_credits';
-    var btnKey = gate === 'signin' ? 'chat_login_confirm' : 'topup_btn';
+    var textKey = 'chat_gate_signin';
+    var btnKey = 'chat_login_confirm';
     if (text) { text.textContent = t(textKey); text.setAttribute('data-i18n', textKey); }
     if (btn) {
       btn.textContent = t(btnKey);
@@ -953,9 +961,7 @@
       if (!btn._vswGateBound) {
         btn._vswGateBound = true;
         btn.addEventListener('click', function () {
-          var current = chatGate();
-          if (current === 'signin') { saveBridgeDraft(); if (deps.promptLogin) deps.promptLogin(); }
-          else if (current === 'credits' && deps.openPayment) deps.openPayment();
+          if (chatGate() === 'signin') { saveBridgeDraft(); if (deps.promptLogin) deps.promptLogin(); }
         });
       }
     }
@@ -982,14 +988,6 @@
     return false;
   }
 
-  /** Known empty balance: stop before the request instead of waiting for a 402. */
-  function requireCreditsForChat() {
-    if (chatGate() !== 'credits') return true;
-    saveBridgeDraft();
-    renderGate();
-    pulseGate();
-    return false;
-  }
 
   /**
    * Finished shot prompt for a chip. Null when this id has no local prompt.
@@ -1288,13 +1286,53 @@
     return Number(http) === 402 || /\bHTTP\s*402\b|insufficient_user_quota|pre[-_ ]?consume|(?:balance|credits?|quota).{0,40}(?:insufficient|shortfall|not enough|low|exhausted)|(?:insufficient|not enough).{0,40}(?:balance|credits?|quota)|余额不足|积分不足/i.test(String(detail || ''));
   }
 
+  /** Known balance below the cheapest video: video-generation actions give way to Add credits. */
+  function videoCreditsShort() {
+    var credits = deps && deps.getCredits ? deps.getCredits() : null;
+    if (typeof credits !== 'number') return false;
+    var floor = estimateCredits(CHEAP_DEFAULT);
+    return typeof floor === 'number' ? credits < floor : credits <= 0;
+  }
+
+  var restoredFailedText = null;
+  function lastUserVisibleText() {
+    var last = messages.filter(function (m) { return m && m.role === 'user'; }).pop();
+    if (!last) return '';
+    var raw = String(last.content || '');
+    if (raw.indexOf('[example_id=') >= 0) return '';
+    return visibleUserRequest(raw);
+  }
+  function restoreFailedText() {
+    var input = $('chat-input');
+    if (!input || String(input.value || '').trim()) return;
+    var text = lastUserVisibleText();
+    if (!text) return;
+    input.value = text;
+    restoredFailedText = text;
+    saveBridgeDraft();
+  }
+  /** Clear text we put back ourselves; text the user typed or edited stays. */
+  function clearRestoredText() {
+    var input = $('chat-input');
+    if (!input || restoredFailedText === null) return;
+    if (String(input.value || '').trim() === restoredFailedText) { input.value = ''; saveBridgeDraft(); }
+    restoredFailedText = null;
+  }
+
+  /**
+   * err.busyFree: the free chat model stayed busy and paid fallbacks were skipped.
+   * err.quotaFree: the server refused for credits although only the free model was tried.
+   */
   function showError(detail, opts) {
     opts = opts || {};
     var busyCap = isBusyCapacityDetail(detail, opts.http);
+    if (opts.busyFree) busyCap = true;
     var category = root.VSModels.category(opts.http, { message: detail });
     var auth = category === 'AUTH';
     var quota = category === 'QUOTA' || isBillingQuotaFailure(detail, opts.http);
-    var msg = busyCap
+    var msg = opts.busyFree && !auth && !quota
+      ? t('chat_free_busy')
+      : busyCap && !auth && !quota
       ? t('chat_flash_busy')
       : auth
         ? t('err_auth')
@@ -1302,12 +1340,7 @@
           ? t('err_quota')
           : t('chat_flash_error', detail || t('chat_flash_unknown'));
     appendBubble('assistant', msg);
-    if (quota && !auth) {
-      quotaBlocked = true;
-      var creditsNow = deps.getCredits ? deps.getCredits() : null;
-      quotaBlockedAt = typeof creditsNow === 'number' ? creditsNow : null;
-      renderGate();
-    }
+    restoreFailedText();
     var mount = $('chat-plan-mount');
     if (!mount) return;
     var actions = el('div', 'chat-fallback-actions');
@@ -1322,18 +1355,15 @@
       });
       actions.appendChild(action);
     }
-    // Out of credits: retry, expand and Classic Generate would all hit the same wall.
-    if (quota && !auth) {
-      mount.appendChild(actions);
-      return;
-    }
-
-    var retry = el('button', 'btn btn-accent', t('chat_retry'));
+    var retry = el('button', opts.busyFree ? 'btn btn-accent' : (quota || auth ? 'btn' : 'btn btn-accent'), t(opts.busyFree ? 'chat_retry_short' : 'chat_retry'));
     retry.type = 'button';
-    retry.setAttribute('data-i18n', 'chat_retry');
+    retry.setAttribute('data-i18n', opts.busyFree ? 'chat_retry_short' : 'chat_retry');
     retry.addEventListener('click', function () {
       track('chat_flash_retry_click', { busy: !!busyCap });
       if (busy) return;
+      // A busy reply on the free model: the retry stays on the free model, one attempt.
+      freeOnlyTurn = !!opts.busyFree;
+      clearRestoredText();
       notifyChatAnalyticsSubmit(FLASH_MODEL);
       runFlash();
     });
@@ -1365,9 +1395,10 @@
       }
     }
 
-    // Classic Generate stays available but secondary — never the forced next step.
+    // Classic Generate is a video step: when the balance is short, Add credits (above) replaces it.
     var btn = el('button', 'btn', t('chat_goto_classic'));
     btn.type = 'button';
+    btn.hidden = videoCreditsShort();
     btn.setAttribute('data-i18n', 'chat_goto_classic');
     btn.addEventListener('click', function () {
       track('chat_fallback_classic', { reason: busyCap ? 'flash_busy' : 'flash_error' });
@@ -1403,7 +1434,7 @@
           streamed: !!res.streamed
         });
         notifyChatAnalyticsFinish(false, res.kind || 'UNKNOWN', res.model || FLASH_MODEL);
-        showError(res.detail || res.kind, { http: res.http, kind: res.kind, model: res.model });
+        showError(res.detail || res.kind, { http: res.http, kind: res.kind, model: res.model, busyFree: !!res.busyFree, freeOnly: !!res.freeOnly });
         return;
       }
       var parsed = demoteReadyIfNeeded(parseAssistantPayload(res.content), lastUserText());
@@ -1484,15 +1515,19 @@
     var text = String(input.value || '').trim();
     if (!text) return;
     if (!requireLoginForChat('send')) return;
-    if (!requireCreditsForChat()) return;
     ensureSession();
     var bucket = text.length < 40 ? 'short' : (text.length < 120 ? 'mid' : 'long');
     track('chat_user_message', { len_bucket: bucket });
     input.value = '';
     saveBridgeDraft();
-    appendBubble('user', text);
-    hideExamples();
-    messages.push({ role: 'user', content: text });
+    // Re-sending the text we restored after a failed turn retries that turn instead of duplicating it.
+    var resendOfFailed = restoredFailedText !== null && text === restoredFailedText;
+    restoredFailedText = null;
+    if (!resendOfFailed) {
+      appendBubble('user', text);
+      hideExamples();
+      messages.push({ role: 'user', content: text });
+    }
     // Clear transient error actions while retaining earlier assistant turns.
     clearPlanMount();
     // User clicked Send with a non-empty message after the login gate.

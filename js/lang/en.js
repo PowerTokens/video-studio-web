@@ -421,8 +421,9 @@ VSI18n.register('en', {
   status_low_credits: "Not enough credits for this video · Add credits to generate",
   key_status_low: "Low credits",
   chat_gate_signin: "Sign in or register to chat with PT. You'll leave this page briefly; your draft stays.",
-  chat_gate_credits: "Your credits are too low to make a video. Add credits to chat with PT and generate.",
   pool_from_signin: "From sign-in",
   pool_pasted: "Pasted",
   pool_signin_expired: "Sign-in expired",
+  chat_free_busy: "The free chat model is busy. Try again in a few seconds.",
+  chat_retry_short: "Retry",
 });

@@ -426,8 +426,9 @@ VSI18n.register('zh', {
   status_low_credits: "积分不够生成这条视频 · 充值后即可生成",
   key_status_low: "积分不足",
   chat_gate_signin: "登录或注册后即可和 PT 对话。会短暂离开此页，草稿会保留。",
-  chat_gate_credits: "积分不够生成视频了，充值后可继续和 PT 对话并生成。",
   pool_from_signin: "登录获得",
   pool_pasted: "手动粘贴",
   pool_signin_expired: "登录已过期",
+  chat_free_busy: "免费对话模型正忙，请过几秒再试。",
+  chat_retry_short: "重试",
 });

@@ -175,33 +175,54 @@ assert.equal(apiCalls, 0);
 gateBtn.click();
 assert.equal(logins, 1, 'banner button starts sign-in');
 
-// 2. Signed in with a balance below the cheapest video: top-up banner, Send blocked before any request.
+// 2. Signed in with a low balance: no credit banner, Send still chats (free model).
 loggedIn = true; credits = 4;
 pilot.renderGate();
-assert.equal(gate.hidden, false);
-assert.equal(gateText.textContent, 'chat_gate_credits');
-assert.equal(gateBtn.textContent, 'topup_btn');
+assert.equal(gate.hidden, true, 'low credits never show a chat credit banner');
+let modelsCalled = [], reply = { code: 429, body: { error: { message: 'overloaded FAKE' } } };
+const record = (...args) => { const body = args.find(a => a && typeof a === "object" && a.model); modelsCalled.push(body && body.model); apiCalls++; return Promise.resolve(reply); };
+sandbox.VSApi.api = record; sandbox.VSApi.apiChatStream = record;
+const t0 = Date.now();
 byId['chat-send'].click();
-assert.equal(apiCalls, 0, 'no request when credits are known to be too low');
-assert.equal(input.value, 'A cat jumping onto a sofa', 'draft kept on credit gate');
-gateBtn.click();
-assert.equal(payments, 1, 'banner opens the in-app top-up');
+await new Promise(r => setTimeout(r, 1600));
+const elapsed = Date.now() - t0;
+assert.ok(modelsCalled.length >= 1, 'low-credit signed-in Send reaches the free chat model');
+assert.ok(modelsCalled.every(m => m === 'glm-4.7-flash'), 'no paid fallback model when credits are low: ' + modelsCalled.join(','));
+assert.ok(modelsCalled.length <= 2, 'at most one short retry on the free model');
+assert.ok(elapsed < 2500, 'busy reply is fast');
+const thread = byId['chat-thread'], mount = byId['chat-plan-mount'];
+assert.ok(textsOf(thread).includes('chat_free_busy'), 'friendly free-model busy message');
+assert.ok(findButton(mount, 'chat_retry_short'), 'Retry button on busy');
+assert.ok(textsOf(thread).includes('A cat jumping onto a sofa'), 'sent message stays visible');
+assert.equal(input.value, 'A cat jumping onto a sofa', 'text goes back to the composer');
+const classicBusy = findButton(mount, 'chat_goto_classic');
+assert.ok(classicBusy && classicBusy.hidden, 'Classic Generate (video step) gives way when credits are short');
+console.log('low-credit chat: sent to free model only, models=' + modelsCalled.join(',') + ', elapsed<2.5s');
 
-// 3. Enough credits: banner hidden, request goes out; a server 402 shows only Add credits and raises the banner.
-credits = 100000;
-pilot.renderGate();
-assert.equal(gate.hidden, true);
+// 3. Retry after busy stays on the free model and uses the same turn (no duplicate user bubble).
+modelsCalled = []; reply = { code: 200, body: {}, content: JSON.stringify({ assistant_message: 'Sure, a cat.', ready: false, plan: null }) };
+const rb = findButton(mount, 'chat_retry_short'); assert.ok(rb, 'Retry button present'); rb.click();
+await new Promise(r => setTimeout(r, 1500));
+assert.deepEqual(modelsCalled, ['glm-4.7-flash']);
+assert.equal(input.value, '', 'restored text cleared once it is retried');
+assert.equal(textsOf(thread).split('A cat jumping onto a sofa').length - 1, 1, 'no duplicate user bubble');
+
+// 4. Known good balance: paid fallbacks are allowed again after the free model stays busy.
+credits = 100000; modelsCalled = []; reply = { code: 429, body: { error: { message: 'overloaded FAKE' } } };
+input.value = 'A dog on the beach';
 byId['chat-send'].click();
-await new Promise(r => setTimeout(r, 900));
-assert.ok(apiCalls >= 1);
-const mount = byId['chat-plan-mount'];
-assert.ok(findButton(mount, 'topup_btn'));
-for (const label of ['chat_retry', 'chat_use_draft', 'chat_goto_classic']) assert.equal(findButton(mount, label), null, label + ' hidden');
-assert.equal(gate.hidden, false, 'quota refusal raises the banner');
-assert.ok(textsOf(byId['chat-thread']).includes('A cat jumping onto a sofa'), 'sent message stays visible');
-credits = 105000;
-pilot.renderGate();
-assert.equal(gate.hidden, true, 'banner clears once credits go up');
+await new Promise(r => setTimeout(r, 2600));
+assert.ok(modelsCalled.some(m => m !== 'glm-4.7-flash'), 'paid fallback used when credits are known sufficient');
+
+// 5. A 402 from the server still shows Add credits.
+modelsCalled = []; reply = { code: 402, body: { error: { code: 'insufficient_user_quota', message: 'FAKE' } } };
+input.value = 'A bird';
+byId['chat-send'].click();
+await new Promise(r => setTimeout(r, 1600));
+assert.ok(textsOf(thread).includes('err_quota'));
+assert.ok(findButton(mount, 'topup_btn'), 'top-up CTA on 402');
+assert.ok(findButton(mount, 'chat_retry'), 'Retry stays on 402');
+console.log('busy retry, paid-fallback eligibility and 402 top-up passed');
 
 // 4. Example tapped while signed out is shown after sign-in, without pasting its prompt into the composer.
 loggedIn = false; credits = null; input.value = '';
@@ -216,4 +237,4 @@ loggedIn = true; credits = 100000;
 pilot.init(deps);
 assert.equal(sandbox.sessionStorage.getItem('vsw.chat.pendingExample'), null, 'pending example consumed');
 assert.ok(textsOf(byId['chat-thread']).includes('example_' + chip.getAttribute('data-example') + '_label'), 'tapped example is posted after sign-in');
-console.log('smoke-chat-gate: signed-out banner, low-credit pre-check, quota-only actions, pending example passed');
+console.log('smoke-chat-gate: signed-out banner, low-credit chat not blocked, free-only busy, pending example passed');

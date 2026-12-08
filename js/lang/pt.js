@@ -415,8 +415,9 @@ VSI18n.register('pt', {
   status_low_credits: "Créditos insuficientes para este vídeo · Adicione créditos para gerar",
   key_status_low: "Poucos créditos",
   chat_gate_signin: "Entre ou se cadastre para conversar com o PT. Você sairá desta página por um momento; seu rascunho fica salvo.",
-  chat_gate_credits: "Seus créditos não são suficientes para criar um vídeo. Adicione créditos para conversar com o PT e gerar.",
   pool_from_signin: "Do login",
   pool_pasted: "Colada",
   pool_signin_expired: "Login expirado",
+  chat_free_busy: "O modelo de chat grátis está ocupado. Tente de novo em alguns segundos.",
+  chat_retry_short: "Tentar de novo",
 });
