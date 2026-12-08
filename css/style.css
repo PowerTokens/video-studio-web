@@ -1623,3 +1623,5 @@ body.on-chat-tab .toast { top: calc(12px + env(safe-area-inset-top, 0px)); botto
 }
 .payment-reopen { text-align: center; color: #267d70; font-size: 13.5px; }
 .payment-reopen[hidden] { display: none; }
+.desktop-cta-actions .desktop-cta-alt { font-size: 13px; font-weight: 600; color: var(--btn-text); white-space: nowrap; }
+.desktop-cta-actions .desktop-cta-alt[hidden] { display: none; }

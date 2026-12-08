@@ -431,4 +431,6 @@ VSI18n.register('zh', {
   pool_signin_expired: "登录已过期",
   chat_free_busy: "免费对话模型正忙，请过几秒再试。",
   chat_retry_short: "重试",
+  desktop_cta_windows_link: "Windows 版 →",
+  desktop_cta_mac_link: "Mac 版 →",
 });

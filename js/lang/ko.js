@@ -422,4 +422,6 @@ VSI18n.register('ko', {
   pool_signin_expired: "로그인 만료",
   chat_free_busy: "무료 채팅 모델이 혼잡합니다. 몇 초 후에 다시 시도해 주세요.",
   chat_retry_short: "다시 시도",
+  desktop_cta_windows_link: "Windows 버전 →",
+  desktop_cta_mac_link: "Mac 버전 →",
 });

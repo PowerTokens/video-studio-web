@@ -422,4 +422,6 @@ VSI18n.register('ja', {
   pool_signin_expired: "ログイン期限切れ",
   chat_free_busy: "無料のチャットモデルが混み合っています。数秒後にもう一度お試しください。",
   chat_retry_short: "再試行",
+  desktop_cta_windows_link: "Windows 版 →",
+  desktop_cta_mac_link: "Mac 版 →",
 });

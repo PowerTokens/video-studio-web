@@ -426,4 +426,6 @@ VSI18n.register('en', {
   pool_signin_expired: "Sign-in expired",
   chat_free_busy: "The free chat model is busy. Try again in a few seconds.",
   chat_retry_short: "Retry",
+  desktop_cta_windows_link: "Windows version →",
+  desktop_cta_mac_link: "Mac version →",
 });

@@ -420,4 +420,6 @@ VSI18n.register('pt', {
   pool_signin_expired: "Login expirado",
   chat_free_busy: "O modelo de chat grátis está ocupado. Tente de novo em alguns segundos.",
   chat_retry_short: "Tentar de novo",
+  desktop_cta_windows_link: "Versão para Windows →",
+  desktop_cta_mac_link: "Versão para Mac →",
 });

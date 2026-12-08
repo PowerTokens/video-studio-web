@@ -420,4 +420,6 @@ VSI18n.register('es', {
   pool_signin_expired: "Sesión caducada",
   chat_free_busy: "El modelo de chat gratuito está ocupado. Inténtalo de nuevo en unos segundos.",
   chat_retry_short: "Reintentar",
+  desktop_cta_windows_link: "Versión para Windows →",
+  desktop_cta_mac_link: "Versión para Mac →",
 });

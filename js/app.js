@@ -864,7 +864,14 @@
     if (mac && !mac._vswDlBound) {
       mac._vswDlBound = true;
       mac.addEventListener('click', function () { notifyDesktopDownloadClick('cta-mac'); });
-    }
+    }    // Small secondary links (other OS) report the same source as the matching button.
+    [['desktop-download-windows-link', 'cta-windows'], ['desktop-download-mac-link', 'cta-mac']].forEach(function (pair) {
+      var link = $(pair[0]);
+      if (link && !link._vswDlBound) {
+        link._vswDlBound = true;
+        link.addEventListener('click', function () { notifyDesktopDownloadClick(pair[1]); });
+      }
+    });
   }
 
   function bindOauth() {

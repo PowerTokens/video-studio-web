@@ -88,6 +88,17 @@
     return true;
   }
 
+  function desktopOs(nav) {
+    var hinted = '';
+    try { hinted = String((nav && nav.userAgentData && nav.userAgentData.platform) || ''); } catch (e) { /* ignore */ }
+    var ua = String((nav && (nav.userAgent || nav.ua)) || '');
+    var src = hinted || ua;
+    if (/android|iphone|ipad|ipod/i.test(ua)) return 'other';
+    if (/mac/i.test(src)) return 'mac';
+    if (/win/i.test(src)) return 'windows';
+    return 'other';
+  }
+
   function detectPlatform(nav, win) {
     if (isIosDevice(nav)) {
       return isIosSafari(nav) ? 'ios-safari' : 'ios-other';
@@ -348,6 +359,17 @@
       setHidden($('web-bottom-phone'), bottomCtaMode !== 'phone');
       var aside = $('web-bottom-cta');
       if (aside) aside.setAttribute('aria-labelledby', bottomCtaMode === 'desktop' ? 'web-bottom-desktop-title' : 'phone-add-home-btn');
+      syncDesktopOs();
+    }
+
+    // Desktop bottom CTA: the matching OS download is the primary button, the other a small link.
+    // Unknown OS / Linux keep both buttons as before.
+    function syncDesktopOs() {
+      var os = bottomCtaMode === 'desktop' ? desktopOs(nav) : 'other';
+      setHidden($('desktop-download-windows'), os === 'mac');
+      setHidden($('desktop-download-mac'), os === 'windows');
+      setHidden($('desktop-download-windows-link'), os !== 'mac');
+      setHidden($('desktop-download-mac-link'), os !== 'windows');
     }
 
     function setBottomCtaInView(value) {
@@ -746,6 +768,7 @@
     isIosSafari: isIosSafari,
     isAndroid: isAndroid,
     isDesktop: isDesktop,
+    desktopOs: desktopOs,
     detectPlatform: detectPlatform,
     parsePreviewFlag: parsePreviewFlag,
     readTimestamp: readTimestamp,
