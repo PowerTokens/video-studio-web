@@ -218,7 +218,18 @@
       var price = el('strong', card.custom ? c[16] : '$' + (card.amount || p.sales_price), b);
       price.className = 'payment-price';
       el('span', card.custom ? c[2] : (card.credits || p.credits_amount).toLocaleString(), b).className = 'payment-credits';
-      if (!card.custom) el('span', c[15], b);
+      if (!card.custom) el('span', c[15], b).className = 'payment-credits-label';
+      if (!card.custom) {
+        var estCopy = root.VSPaymentCopy || {};
+        var estLabel = typeof c[23] === 'string' ? c[23] : (estCopy.en && estCopy.en[23]);
+        var estCount = typeof c[24] === 'string' ? c[24] : (estCopy.en && estCopy.en[24]);
+        var estCredits = Number(card.credits || p.credits_amount);
+        if (typeof estLabel === 'string' && typeof estCount === 'string' && estCredits > 0) {
+          var videoEstimate = el('span', '', b); videoEstimate.className = 'payment-video-estimate';
+          el('span', estLabel, videoEstimate).className = 'payment-video-estimate-line';
+          el('span', estCount.replace('{n}', String(Math.floor(estCredits / 155))), videoEstimate).className = 'payment-video-estimate-line';
+        }
+      }
       packageButtons.push({button:b, id:card.key});
       b.onclick = function () { select.value = card.key; updateSelection(); notify('package_select', {package_id:card.packageId}, {selection:({'22':'preset-20','23':'preset-50'}[card.key] || card.key)}); };
     });

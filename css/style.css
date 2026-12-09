@@ -1443,7 +1443,11 @@ dialog.payment-picker:focus, dialog.payment-picker:focus-visible { outline:none;
 
 .payment-credits { font-size:19px; font-weight:600; }
 
-.payment-card > span:last-child { color:#5f7388; font-size:13px; }
+.payment-card > .payment-credits-label, .payment-card[data-selection="custom"] > span:last-child { color:#5f7388; font-size:13px; }
+
+.payment-video-estimate { width:100%; font-size:13px; color:#5f7388; line-height:1.4; white-space:nowrap; }
+
+.payment-video-estimate-line { display:block; }
 
 .payment-badge { position:absolute; top:8px; right:10px; color:#267d70; font-size:12px; }
 
