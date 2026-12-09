@@ -1,10 +1,10 @@
 # PowerTokens Video Studio · Web
 
-Web UI for **PowerTokens Video Studio 1.22** — **Wan · Seedance · Kling · and more** (companion to the Windows and unsigned Apple Silicon Mac Beta desktop apps). Seedance 2.0 Mini is the default model and leads the picker. Credit and sign-in errors show plain messages with top-up and re-login buttons.
+Web UI for **PowerTokens Video Studio 1.23** — **Wan · Seedance · Kling · and more** (companion to the Windows desktop app and the unsigned Mac Beta for Apple silicon and Intel). Seedance 2.0 Mini is the default model and leads the picker. Credit and sign-in errors show plain messages with top-up and re-login buttons.
 
 Live page: https://powertokens.github.io/video-studio-web/
 
-Desktop app (Windows, unsigned Apple Silicon Mac Beta, Chat, AI planning, batch, model compare, storyboard, continue from the previous clip, in-app credit top-up): https://github.com/PowerTokens/video-studio
+Desktop app (Windows, unsigned Mac Beta for Apple silicon and Intel, Chat, AI planning, batch, model compare, storyboard, continue from the previous clip, in-app credit top-up): https://github.com/PowerTokens/video-studio
 
 If the web or desktop app is useful, please star [video-studio](https://github.com/PowerTokens/video-studio) and follow [@PowerTokens](https://github.com/PowerTokens).
 
@@ -12,7 +12,7 @@ Get an API key: https://powertokens.ai/api-keys?utm_source=github&utm_medium=rea
 
 To point Cursor, Claude Code, OpenCode, or Cherry Studio at the same API, see the [client cookbook](https://github.com/PowerTokens/client-cookbook).
 
-网页版（Video Studio **1.22** 配套，支持 **Wan · Seedance · Kling 等**）已发布在上面的地址。Seedance 2.0 Mini 为默认模型并排在选择器最前；余额或登录出错时提供充值和重新登录按钮。桌面版（Windows、未签名的 Apple Silicon Mac Beta、对话、AI 构思、批量、模型对比、分镜、接上一段、应用内充值）见 [PowerTokens/video-studio](https://github.com/PowerTokens/video-studio)。
+网页版（Video Studio **1.23** 配套，支持 **Wan · Seedance · Kling 等**）已发布在上面的地址。Seedance 2.0 Mini 为默认模型并排在选择器最前；余额或登录出错时提供充值和重新登录按钮。桌面版（Windows、未签名、Apple 芯片和 Intel 芯片通用的 Mac Beta、对话、AI 构思、批量、模型对比、分镜、接上一段、应用内充值）见 [PowerTokens/video-studio](https://github.com/PowerTokens/video-studio)。
 
 如果网页版或桌面版对你有用，欢迎给 [video-studio](https://github.com/PowerTokens/video-studio) 点星，并关注 [@PowerTokens](https://github.com/PowerTokens)。
 
@@ -26,7 +26,7 @@ To point Cursor, Claude Code, OpenCode, or Cherry Studio at the same API, see th
 2. Sign in with PowerTokens (header). Paste an API key only under **Account → Advanced** if you need to.
 3. Tabs: **Chat** (对话出片), **Generate** (default landing tab), **History**, **Account**. On a phone, the tabs use short labels (Chat / Generate / History / Account).
 4. On **Generate**, tap a preset (Pet daily, Fantasy scene, Fun short, or Drama dialogue) to fill the prompt and match duration, ratio, and resolution. Then **Generate video**.
-5. Batch import, model compare, storyboard, and continue-from-previous stay in the [desktop app](https://github.com/PowerTokens/video-studio/releases/latest) (Windows and unsigned Apple Silicon Mac Beta). Web no longer ships Batch or Compare tabs.
+5. Batch import, model compare, storyboard, and continue-from-previous stay in the [desktop app](https://github.com/PowerTokens/video-studio/releases/latest) (Windows and unsigned Mac Beta for Apple silicon and Intel). Web no longer ships Batch or Compare tabs.
 
 ## Chat to video
 
@@ -64,7 +64,7 @@ Public desktop downloads should go through the jump page so inbound UTM is captu
 
 https://powertokens.github.io/video-studio-web/download.html
 
-That page offers the latest Windows installer (`PowerTokensVideoStudio.exe`) and the unsigned Apple Silicon Mac Beta (`PowerTokensVideoStudio-macOS-arm64.dmg`) from [GitHub Releases](https://github.com/PowerTokens/video-studio/releases/latest).
+That page offers the latest Windows installer (`PowerTokensVideoStudio.exe`) and the unsigned Mac Beta for Apple silicon and Intel (`PowerTokensVideoStudio-macOS-arm64.dmg`) from [GitHub Releases](https://github.com/PowerTokens/video-studio/releases/latest).
 
 ## Add to Home Screen
 
