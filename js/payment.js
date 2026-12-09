@@ -217,17 +217,18 @@
       if (card.recommended) { var badge = el('span', c[1], b); badge.className = 'payment-badge'; }
       var price = el('strong', card.custom ? c[16] : '$' + (card.amount || p.sales_price), b);
       price.className = 'payment-price';
-      el('span', card.custom ? c[2] : (card.credits || p.credits_amount).toLocaleString(), b).className = 'payment-credits';
-      if (!card.custom) el('span', c[15], b).className = 'payment-credits-label';
-      if (!card.custom) {
-        var estCopy = root.VSPaymentCopy || {};
-        var estLabel = typeof c[23] === 'string' ? c[23] : (estCopy.en && estCopy.en[23]);
-        var estCount = typeof c[24] === 'string' ? c[24] : (estCopy.en && estCopy.en[24]);
+      var estCopy = root.VSPaymentCopy || {};
+      function copyAt(i) { return typeof c[i] === 'string' ? c[i] : (estCopy.en && typeof estCopy.en[i] === 'string' ? estCopy.en[i] : null); }
+      if (card.custom) {
+        price.className += ' payment-price-custom';
+        el('span', copyAt(24) || c[2], b).className = 'payment-custom-range';
+      } else {
+        var creditsLine = el('span', (card.credits || p.credits_amount).toLocaleString(), b); creditsLine.className = 'payment-credits';
+        el('span', c[15], creditsLine).className = 'payment-credits-label';
+        var chipTpl = copyAt(23);
         var estCredits = Number(card.credits || p.credits_amount);
-        if (typeof estLabel === 'string' && typeof estCount === 'string' && estCredits > 0) {
-          var videoEstimate = el('span', '', b); videoEstimate.className = 'payment-video-estimate';
-          el('span', estLabel, videoEstimate).className = 'payment-video-estimate-line';
-          el('span', estCount.replace('{n}', String(Math.floor(estCredits / 155))), videoEstimate).className = 'payment-video-estimate-line';
+        if (chipTpl && chipTpl.indexOf('{n}') >= 0 && estCredits > 0) {
+          el('span', chipTpl.replace('{n}', String(Math.floor(estCredits / 155))), b).className = 'payment-video-estimate';
         }
       }
       packageButtons.push({button:b, id:card.key});
@@ -315,6 +316,9 @@
     var links = el('div'); links.className = 'payment-links';
     var history = el('a', c[13], links); history.href = 'https://powertokens.ai/billing'; history.target = '_blank'; history.rel = 'noopener';
     var feedback = el('a', c[14] + ': service@powertokens.ai', links); feedback.href = 'mailto:service@powertokens.ai';
+    var noteCopy = root.VSPaymentCopy || {};
+    var noteText = typeof c[25] === 'string' ? c[25] : (noteCopy.en && typeof noteCopy.en[25] === 'string' ? noteCopy.en[25] : null);
+    if (noteText) el('p', noteText, links).className = 'payment-video-note';
     function syncWaiting() {
       var on = waiting() && notice.hidden;
       wait.hidden = !on;
