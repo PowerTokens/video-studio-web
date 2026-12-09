@@ -653,6 +653,34 @@ check('native prompt dismiss is not a 30-day offer dismiss', async () => {
   assert.equal(named(events, 'pwa_install_accepted').length, 0);
 });
 
+// Phones: the add-to-home banner and the bottom download / add-home bar stay hidden unless the flag is turned on.
+check('phone prompts suppressed by default; flag brings them back', () => {
+  function run(ua, flag) {
+    const nodes = { 'web-bottom-cta': { hidden: false, setAttribute(k) { if (k === 'hidden') this.hidden = true; }, removeAttribute(k) { if (k === 'hidden') this.hidden = false; } }, 'pwa-install-root': { hidden: false, setAttribute(k) { if (k === 'hidden') this.hidden = true; }, removeAttribute(k) { if (k === 'hidden') this.hidden = false; } } };
+    let mounted = false;
+    const sandbox = { console: { warn() {}, log() {}, info() {} }, setTimeout, clearTimeout, URLSearchParams, __vswPwaSkipAuto: true,
+      navigator: { userAgent: ua, maxTouchPoints: /iPhone/.test(ua) ? 5 : 0 },
+      document: { readyState: 'complete', getElementById: (id) => nodes[id] || null,
+        get body() { mounted = true; return null; } } };
+    sandbox.window = sandbox; sandbox.globalThis = sandbox;
+    if (flag) sandbox.VSW_PHONE_INSTALL_UI = true;
+    vm.createContext(sandbox);
+    vm.runInContext(src, sandbox);
+    try { sandbox.VSWPwaInstall.autoMount(); } catch (e) { /* controller needs a full DOM; only the gate matters here */ }
+    return { nodes, mounted };
+  }
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1';
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15';
+  const off = run(iphone, false);
+  assert.equal(off.nodes['web-bottom-cta'].hidden, true);
+  assert.equal(off.nodes['pwa-install-root'].hidden, true);
+  assert.equal(off.mounted, false, 'controller is not mounted on phones by default');
+  const desktop = run(mac, false);
+  assert.equal(desktop.nodes['web-bottom-cta'].hidden, false, 'desktop keeps its download bar');
+  const on = run(iphone, true);
+  assert.equal(on.nodes['web-bottom-cta'].hidden, false, 'flag re-enables the phone prompts');
+});
+
 await Promise.all(pending);
 if (failed) {
   console.error(failed + ' check(s) failed');

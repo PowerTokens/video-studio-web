@@ -555,6 +555,8 @@
     else if (signed && creditsLow()) text = t('status_low_credits');
     else text = t('status_idle');
     bar.textContent = text;
+    // Phones: only show the bar while tasks are running; "ready" / sign-in / low-credit text repeats the header and gates.
+    bar.classList.toggle('is-quiet', !running);
   }
 
   // Header "积分 / 充值" chip. Prefers OAuth userinfo credits; else VSApi balance stub when enabled.
@@ -842,12 +844,63 @@
     }
   });
 
+  /** Credits still missing for the current generation form, or null when unknown / already enough. */
+  function currentShortfall() {
+    try {
+      var need = M.estimateCreditsFromUsd(M.estimateCost(gen.duration, gen.resolution, gen.model).total);
+      var have = oauthCredits();
+      if (typeof need === 'number' && typeof have === 'number' && need > have) return Math.ceil(need - have);
+    } catch (e) { /* unknown */ }
+    return null;
+  }
+
+  /** Put the Generate button in view and focus it (used after a top-up and after "use this plan"). */
+  function focusGenerateButton() {
+    var go = function () {
+      var btn = $('gen-submit');
+      if (!btn) return;
+      try { btn.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ }
+      try { btn.focus({ preventScroll: true }); } catch (e2) { /* ignore */ }
+    };
+    if (window.requestAnimationFrame) window.requestAnimationFrame(function () { window.setTimeout(go, 60); });
+    else go();
+  }
+
   function openInAppPayment(source, suggested) {
     notifyBillingClick(source);
     if (window.VSPayment && typeof window.VSPayment.show === 'function') {
-      window.VSPayment.show({lang: lang, login: function () { startOauthLogin('billing'); }, suggestedAmount: suggested, refresh: function () { renderCredits(); renderGenCost(); }});
+      window.VSPayment.show({
+        lang: lang,
+        login: function () { startOauthLogin('billing'); },
+        suggestedAmount: suggested,
+        shortfall: source === 'generate_tip' ? currentShortfall() : null,
+        refresh: function () { renderCredits(); renderGenCost(); },
+        onGenerate: function () { setTab('generate', true); focusGenerateButton(); }
+      });
     }
   }
+
+  // Phones: flag "keyboard open" (a text field is focused and the viewport shrank) so the pinned Generate bar can step aside.
+  (function () {
+    var vv = window.visualViewport, base = window.innerHeight;
+    function height() { return vv ? vv.height : window.innerHeight; }
+    function sync() {
+      var ae = document.activeElement;
+      var typing = !!(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
+      var h = height();
+      if (!typing || h > base) base = h;
+      document.body.classList.toggle('kbd-open', typing && h < base - 120);
+    }
+    if (vv) vv.addEventListener('resize', sync);
+    window.addEventListener('resize', sync);
+    document.addEventListener('focusin', sync);
+    document.addEventListener('focusout', function () { window.setTimeout(sync, 50); });
+  })();
+
+  // Payment code announces a changed balance (e.g. an order just resolved to paid).
+  window.addEventListener('vs:credits-changed', function () {
+    try { renderCredits(); renderGenCost(); renderStatus(); } catch (e) { /* ignore */ }
+  });
 
   function bindBillingAndDownload() {
     var chip = $('billing-chip');
@@ -2252,7 +2305,7 @@
           isLoggedIn: function () { return !!(O && O.isLoggedIn && O.isLoggedIn()); },
           getCredits: oauthCredits,
           fillGenerate: fillGenerateFromPlan,
-          gotoGenerate: function () { setTab('generate', true); },
+          gotoGenerate: function () { setTab('generate', true); focusGenerateButton(); },
           gotoChat: function () { setTab('chat', true); },
           promptLogin: function () { startOauthLogin('chat'); },
           openPayment: function () { openInAppPayment('chat'); },

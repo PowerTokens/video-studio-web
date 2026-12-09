@@ -27,7 +27,8 @@ VSI18n.register('zh', {
   oauth_callback_return: "返回 Video Studio",
 
   chat_greeting_choices: "你好！说说你想拍什么，我们一起把画面写清楚。也可以先选一个开头：",
-  chat_use_prompt: "用这版提示词",
+  chat_use_prompt: "用这版去生成",
+  chat_plan_spec: "%s 秒 · %s · 约 %s 积分",
   chat_change_scene: "换个场景",
   chat_add_detail: "我再补充",
   chat_use_or_change: "想用这版，还是改一改？",

@@ -1419,7 +1419,7 @@ body:has(#panel-chat:not([hidden])) .phone-cta { display: none; }
 
 /* Checkout: distinct price, credit balance, and payment method hierarchy. */
 /* Reset native dialog chrome, including the UA focus outline and padding. */
-dialog.payment-picker { position:relative; width:min(560px, calc(100vw - 32px)); box-sizing:border-box; padding:24px; border:1px solid #dfe7ee; outline:none; border-radius:18px; background:#f5f7fb; color:#1b293c; box-shadow:0 16px 48px #1b293c26; }
+dialog.payment-picker { position:fixed; width:min(560px, calc(100vw - 32px)); box-sizing:border-box; padding:24px; border:1px solid #dfe7ee; outline:none; border-radius:18px; background:#f5f7fb; color:#1b293c; box-shadow:0 16px 48px #1b293c26; }
 
 dialog.payment-picker:focus, dialog.payment-picker:focus-visible { outline:none; }
 
@@ -1647,3 +1647,55 @@ body.on-chat-tab .toast { top: calc(12px + env(safe-area-inset-top, 0px)); botto
 .payment-reopen[hidden] { display: none; }
 .desktop-cta-actions .desktop-cta-alt { font-size: 13px; font-weight: 600; color: var(--btn-text); white-space: nowrap; }
 .desktop-cta-actions .desktop-cta-alt[hidden] { display: none; }
+
+/* ---------- batch 1: top-up context, success action, phone generate bar, chat plan spec ---------- */
+.payment-picker .payment-need { margin:-10px 0 16px; padding:8px 12px; border-radius:10px; background:#fff4e3; color:#8a5a14; font-size:14px; font-weight:600; text-align:center; }
+.payment-picker .payment-go { display:block; margin-top:24px; margin-bottom:12px; width:100%; background:#53b2a5; border:0; border-radius:10px; padding:12px; color:#1b293c; font-weight:600; cursor:pointer; }
+.payment-picker .payment-go[hidden] { display:none; }
+.chat-plan-spec { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--accent-text, #267d70); }
+
+/* Phones: keep cost + Generate pinned to the bottom of the Generate tab. */
+@media (max-width: 540px) {
+  body:has(#panel-generate:not([hidden])) .footer { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  #panel-generate .gen-bar-main {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 11;
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: rgba(255, 255, 255, .97); border-top: 1px solid var(--line);
+    box-shadow: 0 -4px 14px rgba(27, 41, 60, .07);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  #panel-generate .gen-bar-main .gen-cost-inline { margin: 0; width: auto; flex: 0 1 38%; text-align: left; font-size: 12.5px; line-height: 1.3; }
+  #panel-generate .gen-bar-main .gen-primary-actions { flex: 1 1 auto; margin: 0; display: flex; gap: 8px; }
+  #panel-generate .gen-bar-main .gen-primary-actions .btn { flex: 1 1 auto; width: auto; }
+  /* The status bar only appears while tasks run; then the pinned bar sits above it. */
+  .statusbar.is-quiet { display: none; }
+  body:has(#panel-generate:not([hidden])):has(.statusbar:not(.is-quiet)) .gen-bar-main { bottom: calc(31px + env(safe-area-inset-bottom, 0px)); padding-bottom: 10px; }
+  /* While the on-screen keyboard is open, get out of the way of the field (class set from app.js). */
+  body.kbd-open #panel-generate .gen-bar-main { display: none; }
+  body:has(#panel-generate:not([hidden])) .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+}
+.payment-picker .payment-need[hidden] { display:none; }
+
+/* ---------- batch 1b: dedicated payment success view ---------- */
+.payment-picker.is-success > h2,
+.payment-picker.is-success > .payment-need,
+.payment-picker.is-success > .payment-packages,
+.payment-picker.is-success > .payment-custom,
+.payment-picker.is-success > .payment-methods,
+.payment-picker.is-success > .payment-status,
+.payment-picker.is-success > .payment-buy,
+.payment-picker.is-success > .payment-waiting,
+.payment-picker.is-success .payment-video-note { display: none; }
+.payment-success { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 6px 0 4px; }
+.payment-success[hidden] { display: none; }
+.payment-success-icon { display: block; margin: 4px auto 14px; }
+.payment-success-circle { fill: #e3f4ec; }
+.payment-success-tick { fill: none; stroke: #1f9d6b; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.payment-success-title { margin: 0 0 8px; font-size: 22px; font-weight: 700; color: #1b293c; }
+.payment-success-balance { margin: 0; font-size: 15px; color: #3d5066; }
+.payment-success-balance.is-pending { color: #7a8a9c; font-size: 14px; }
+.payment-picker .payment-success .payment-go { margin-top: 22px; margin-bottom: 0; }
+.payment-picker .payment-again { margin-top: 12px; background: transparent; border: 0; padding: 6px 10px; color: #5f7388; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.payment-picker.is-success .payment-links { margin-top: 18px; }
+.payment-picker .payment-status.is-error:not(:empty) { text-align: center; color: #b42318; font-size: 14px; font-weight: 600; }

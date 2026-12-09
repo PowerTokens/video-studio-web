@@ -6,12 +6,12 @@
   'use strict';
   var STRINGS = {};
   var META = {
-    zh: { name: '中文', htmlLang: 'zh-CN', match: ['zh'], script: 'lang/zh.js?v=20261208-conv' },
-    en: { name: 'English', htmlLang: 'en', match: ['en'], script: 'lang/en.js?v=20261208-conv' },
-    es: { name: 'Español', htmlLang: 'es', match: ['es'], script: 'lang/es.js?v=20261208-conv' },
-    pt: { name: 'Português', htmlLang: 'pt', match: ['pt'], script: 'lang/pt.js?v=20261208-conv' },
-    ja: { name: '日本語', htmlLang: 'ja', match: ['ja'], script: 'lang/ja.js?v=20261208-conv' },
-    ko: { name: '한국어', htmlLang: 'ko', match: ['ko'], script: 'lang/ko.js?v=20261208-conv' }
+    zh: { name: '中文', htmlLang: 'zh-CN', match: ['zh'], script: 'lang/zh.js?v=20261209-batch1' },
+    en: { name: 'English', htmlLang: 'en', match: ['en'], script: 'lang/en.js?v=20261209-batch1' },
+    es: { name: 'Español', htmlLang: 'es', match: ['es'], script: 'lang/es.js?v=20261209-batch1' },
+    pt: { name: 'Português', htmlLang: 'pt', match: ['pt'], script: 'lang/pt.js?v=20261209-batch1' },
+    ja: { name: '日本語', htmlLang: 'ja', match: ['ja'], script: 'lang/ja.js?v=20261209-batch1' },
+    ko: { name: '한국어', htmlLang: 'ko', match: ['ko'], script: 'lang/ko.js?v=20261209-batch1' }
   };
   var ORDER = Object.keys(META);
   var pending = {};

@@ -99,6 +99,37 @@
       .filter(function (p) { return p.owner === ownerId(); })
       .sort(function (a, b) { return b.created_at - a.created_at; })[0] || null;
   }
+  // Tell the app the balance may have changed (header chip, credit gates, chat gate).
+  // Built-in English for the newest strings, so older copy stubs still render them.
+  var COPY_FALLBACK = {27:'Go generate', 28:'Top-up successful', 29:'Current credits: {n}', 30:'Credits are on the way — this will refresh automatically.', 31:'Top up again'};
+  var lastBaseline = null;
+  function announceCredits() {
+    try { if (root.dispatchEvent && root.CustomEvent) root.dispatchEvent(new root.CustomEvent('vs:credits-changed')); } catch (_) {}
+  }
+  // A paid order must refresh the profile (unless the credits-went-up inference just did), then
+  // re-check a couple of times in case the credit lands a moment after the order flips to paid.
+  async function refreshAfterSuccess(pending, token, alreadyFresh) {
+    var O = root.VSOauth;
+    function fresh() { return O && O.isLoggedIn() && O.getAccessToken() === token && ownerId() === pending.owner; }
+    function raised() { return creditsInfo(pending).raised; }
+    if (!alreadyFresh) { try { await O.refreshProfile(); } catch (_) {} }
+    if (!fresh()) return;
+    announceCredits();
+    if (raised()) return;
+    [3000, 8000].forEach(function (delay) {
+      setTimeout(async function () {
+        if (!fresh() || raised()) return;
+        try { await O.refreshProfile(); } catch (_) {}
+        if (fresh()) announceCredits();
+      }, delay);
+    });
+  }
+  // Balance known right now, and whether it rose above the order's baseline.
+  function creditsInfo(pending) {
+    var O = root.VSOauth, profile = O && O.getProfile && O.getProfile();
+    var credits = profile && Number.isFinite(profile.credits) ? profile.credits : null;
+    return {credits:credits, raised: !!pending && (!Number.isFinite(pending.baseline) || (credits !== null && credits > pending.baseline))};
+  }
   function check() {
     // Serialize recovery across tabs where Web Locks is available.
     if (root.navigator && root.navigator.locks) {
@@ -131,16 +162,17 @@
           if (error.paymentDiagnostics && error.paymentDiagnostics.error_code === 'AUTH') continue;
         }
         if (!O.isLoggedIn() || O.getAccessToken() !== token || ownerId() !== pending.owner) continue;
-        var outcome = status === 1 ? 'success' : status === 2 ? 'cancelled' : null;
+        var outcome = status === 1 ? 'success' : status === 2 ? 'cancelled' : null, inferred = false;
         if (!outcome) {
           try {
             var refreshed = await O.refreshProfile();
             var info = refreshed && typeof refreshed === 'object' ? refreshed : O.getProfile();
-            if (refreshed && Number.isFinite(pending.baseline) && info && Number.isFinite(info.credits) && info.credits > pending.baseline) outcome = 'success';
+            if (refreshed && Number.isFinite(pending.baseline) && info && Number.isFinite(info.credits) && info.credits > pending.baseline) { outcome = 'success'; inferred = true; }
           } catch (_) {}
         }
         if (!O.isLoggedIn() || O.getAccessToken() !== token || ownerId() !== pending.owner || Date.now() - pending.created_at >= retention) continue;
         if (outcome) {
+          if (outcome === 'success') { lastBaseline = pending.baseline; await refreshAfterSuccess(pending, token, inferred); }
           var completed = false;
           try {
             completed = !!localStorage.getItem(key(donePrefix, pending.order));
@@ -207,6 +239,12 @@
     dialog = document.createElement('dialog'); dialog.className = 'payment-picker';
     function el(tag, text, parent) { var n = document.createElement(tag); if (text) n.textContent = text; (parent || dialog).appendChild(n); return n; }
     el('h2', 'Video Studio · ' + c[0]);
+    function copyOr(i) { var en = (root.VSPaymentCopy || {}).en; return typeof c[i] === 'string' ? c[i] : (en && typeof en[i] === 'string' ? en[i] : COPY_FALLBACK[i] || null); }
+    var shortfall = Number(options.shortfall), needTpl = copyOr(26), needLine = null;
+    if (needTpl && needTpl.indexOf('{n}') >= 0 && Number.isFinite(shortfall) && shortfall > 0) {
+      needLine = el('p', needTpl.replace('{n}', Math.ceil(shortfall).toLocaleString()));
+      needLine.className = 'payment-need';
+    }
     var close = el('button', '×'); close.className = 'payment-close'; close.setAttribute('aria-label', c[8]); close.onclick = function () { dialog.close(); };
     var select = {value: options.suggestedAmount === 20 ? '22' : options.suggestedAmount === 50 ? '23' : 'preset-5'}, channel = {value: 'limeng'};
     var cards = el('div'); cards.className = 'payment-packages';
@@ -232,7 +270,7 @@
         }
       }
       packageButtons.push({button:b, id:card.key});
-      b.onclick = function () { select.value = card.key; updateSelection(); notify('package_select', {package_id:card.packageId}, {selection:({'22':'preset-20','23':'preset-50'}[card.key] || card.key)}); };
+      b.onclick = function () { select.value = card.key; resetDone(); updateSelection(); notify('package_select', {package_id:card.packageId}, {selection:({'22':'preset-20','23':'preset-50'}[card.key] || card.key)}); };
     });
     var custom = el('label'); custom.className = 'payment-custom';
     el('span', c[2], custom);
@@ -288,6 +326,42 @@
     function waiting() { return !!(active && active.order !== dismissedOrder); }
     var message = el('p', active ? c[6] : ''); message.className = 'payment-status'; message.setAttribute('role','status');
     var buy = el('button', c[5]); buy.className = 'payment-buy'; buy.hidden = false; buy.disabled = !!active;
+    // After a successful payment the primary action is to go back and generate.
+    var done = false;
+    var success = el('div'); success.className = 'payment-success'; success.hidden = true;
+    success.setAttribute('role', 'status');
+    var checkIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    checkIcon.setAttribute('class', 'payment-success-icon'); checkIcon.setAttribute('viewBox', '0 0 64 64');
+    checkIcon.setAttribute('width', '64'); checkIcon.setAttribute('height', '64'); checkIcon.setAttribute('aria-hidden', 'true'); checkIcon.setAttribute('focusable', 'false');
+    var circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', '32'); circle.setAttribute('cy', '32'); circle.setAttribute('r', '30'); circle.setAttribute('class', 'payment-success-circle');
+    var tick = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    tick.setAttribute('d', 'M19 33.5 28 42 45 23.5'); tick.setAttribute('class', 'payment-success-tick');
+    checkIcon.appendChild(circle); checkIcon.appendChild(tick); success.appendChild(checkIcon);
+    var successTitle = el('h3', copyOr(28) || '', success); successTitle.className = 'payment-success-title';
+    var successBalance = el('p', '', success); successBalance.className = 'payment-success-balance';
+    function paintBalance() {
+      var info = creditsInfo({baseline: lastBaseline});
+      var tpl = copyOr(29), pendingText = copyOr(30);
+      if (info.raised && info.credits !== null && tpl && tpl.indexOf('{n}') >= 0) {
+        successBalance.textContent = tpl.replace('{n}', info.credits.toLocaleString());
+        if (successBalance.classList) successBalance.classList.remove('is-pending');
+      } else {
+        successBalance.textContent = pendingText || '';
+        if (successBalance.classList) successBalance.classList.add('is-pending');
+      }
+    }
+    function syncSuccess() {
+      var on = done && notice.hidden;
+      success.hidden = !on;
+      if (dialog.classList) dialog.classList.toggle('is-success', on);
+      if (on) paintBalance();
+    }
+    var go = el('button', copyOr(27) || '', success); go.type = 'button'; go.className = 'payment-go'; go.hidden = false;
+    var again = el('button', copyOr(31) || '', success); again.type = 'button'; again.className = 'payment-again';
+    again.onclick = function () { resetDone(); };
+    go.onclick = function () { dialog.close(); if (typeof options.onGenerate === 'function') options.onGenerate(); };
+    function resetDone() { if (!done) return; done = false; if (message.textContent === c[9]) message.textContent = ''; syncWaiting(); }
     var wait = el('div'); wait.className = 'payment-waiting'; wait.hidden = true;
     var manual = el('button', c[7], wait); manual.type = 'button'; manual.className = 'payment-check';
     var reopen = el('a', c[22], wait); reopen.className = 'payment-reopen'; reopen.target = '_blank'; reopen.rel = 'noopener'; reopen.hidden = true;
@@ -320,14 +394,19 @@
     var noteText = typeof c[25] === 'string' ? c[25] : (noteCopy.en && typeof noteCopy.en[25] === 'string' ? noteCopy.en[25] : null);
     if (noteText) el('p', noteText, links).className = 'payment-video-note';
     function syncWaiting() {
+      syncSuccess();
       var on = waiting() && notice.hidden;
       wait.hidden = !on;
-      buy.hidden = on || !notice.hidden;
+      buy.hidden = on || !notice.hidden || done;
       buy.disabled = on;
       if (!on) reopen.hidden = true;
     }
     update = function (outcome) {
-      if (outcome) message.textContent = outcome === 'success' ? c[9] : c[10];
+      if (outcome) done = outcome === 'success';
+      if (outcome === 'success' && needLine) needLine.hidden = true;
+      if (outcome) message.textContent = outcome === 'success' ? '' : c[10];
+      if (outcome && message.classList) message.classList.toggle('is-error', outcome === 'cancelled');
+      if (!outcome && !waiting() && message.textContent === c[6]) message.textContent = '';
       else if (!waiting() && message.textContent === c[6]) message.textContent = '';
       syncWaiting();
       if (outcome === 'success') options.refresh();
@@ -361,7 +440,7 @@
         active = {owner:checkoutOwner, order: data.orderNo, baseline: checkoutBaseline, package_id:body.package_id, channel:body.payment_channel, created_at:Date.now()};
         orders[active.order] = active;
         remember();
-        message.textContent = c[6];
+        message.textContent = c[6]; if (message.classList) message.classList.remove('is-error');
         // Only offer a link when the browser blocked the new tab; otherwise checkout is already open.
         if (checkout) checkout.location.replace(data.redirectUrl);
         else { reopen.href = data.redirectUrl; reopen.hidden = false; }
@@ -369,10 +448,12 @@
         if (!checkout) reopen.hidden = false;
         notify('checkout_opened', funnel);
         timer = setTimeout(check, 2500);
-      } catch (error) { notify('failed', funnel, error.paymentDiagnostics || {error_code:'UNKNOWN'}); if (checkout) checkout.close(); if (error.paymentDiagnostics && error.paymentDiagnostics.error_code === 'AUTH') reconfirm(); else message.textContent = c[11]; buy.disabled = false; }
+      } catch (error) { notify('failed', funnel, error.paymentDiagnostics || {error_code:'UNKNOWN'}); if (checkout) checkout.close(); if (error.paymentDiagnostics && error.paymentDiagnostics.error_code === 'AUTH') reconfirm(); else { message.textContent = c[11]; if (message.classList) message.classList.add('is-error'); } buy.disabled = false; }
       finally { busy = false; }
     };
-    dialog.addEventListener('close', function () { clearIntent(); notify('dialog_closed', {}, {pending_checkout:!!active}); dialog.remove(); });
+    function onCreditsChanged() { if (!success.hidden) paintBalance(); }
+    if (root.addEventListener) root.addEventListener('vs:credits-changed', onCreditsChanged);
+    dialog.addEventListener('close', function () { try { root.removeEventListener('vs:credits-changed', onCreditsChanged); } catch (_) {} clearIntent(); notify('dialog_closed', {}, {pending_checkout:!!active}); dialog.remove(); });
     document.body.appendChild(dialog); dialog.showModal();
     // Signed out: say so up front instead of after Buy; the picked package is kept through sign-in.
     if (!O.isLoggedIn() || !O.getAccessToken()) reconfirm();

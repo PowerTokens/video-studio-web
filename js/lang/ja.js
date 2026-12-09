@@ -27,7 +27,8 @@ VSI18n.register('ja', {
   oauth_callback_return: "Video Studio に戻る",
 
   chat_greeting_choices: "こんにちは！撮りたい映像を教えてください。一緒に形にしましょう。こちらから選んでも始められます：",
-  chat_use_prompt: "このプロンプトを使う",
+  chat_use_prompt: "これで生成する",
+  chat_plan_spec: "%s 秒 · %s · 約 %s クレジット",
   chat_change_scene: "別のシーン",
   chat_add_detail: "詳しく伝える",
   chat_use_or_change: "このまま使いますか？変更しますか？",

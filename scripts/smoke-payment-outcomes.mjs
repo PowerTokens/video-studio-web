@@ -59,3 +59,57 @@ for (const status of [1,2]) {
   for(const key of ['token','Authorization','order_no','orderNo','redirectUrl','amount','credits','balance','email']) assert.ok(!(key in terminal[0].properties));
 }
 console.log('Both terminal events passed analytics consent, sanitize, dedupe, queue and transport flush.');
+
+// A paid order must refresh the balance and tell the app (header chip, credit gates).
+{
+  const x=app(), seen=[]; let calls=0, credits=10;
+  x.c.CustomEvent=class{constructor(type){this.type=type;}};
+  x.c.dispatchEvent=e=>seen.push(e.type);
+  x.c.VSOauth.getProfile=()=>({sub:'synthetic-owner',credits});
+  x.c.VSOauth.refreshProfile=async()=>{calls++;credits=5010;return true;};
+  await x.start();x.status=1;await x.tick();
+  assert.equal(calls,1,'status=1 refreshes the profile once');
+  assert.deepEqual(seen,['vs:credits-changed']);
+  assert.equal(x.events.filter(e=>e.event==='success').length,1);
+  assert.equal(x.timers.size,0,'no follow-up refresh once credits went up');
+  // credits not yet visible: refresh again shortly after
+  const y=app(), seen2=[]; let calls2=0;
+  y.c.CustomEvent=class{constructor(type){this.type=type;}};
+  y.c.dispatchEvent=e=>seen2.push(e.type);
+  y.c.VSOauth.getProfile=()=>({sub:'synthetic-owner',credits:10});
+  y.c.VSOauth.refreshProfile=async()=>{calls2++;return true;};
+  await y.start();y.status=1;await y.tick();
+  assert.equal(calls2,1);assert.ok(y.timers.size>=1,'late credit: schedules re-checks');
+  // inferred success (credits above baseline) refreshes once, not twice
+  const z=app(); let calls3=0;
+  z.c.CustomEvent=class{constructor(type){this.type=type;}};z.c.dispatchEvent=()=>{};
+  await z.start();z.c.VSOauth.refreshProfile=async()=>{calls3++;return {credits:100};};await z.tick();
+  assert.equal(calls3,1);
+  // cancelled orders do not announce a balance change
+  const w=app(), seen4=[];w.c.CustomEvent=class{constructor(type){this.type=type;}};w.c.dispatchEvent=e=>seen4.push(e.type);
+  await w.start();w.status=2;await w.tick();assert.deepEqual(seen4,[]);
+  console.log('Payment success refresh: profile refreshed, vs:credits-changed announced, late-credit re-checks, no event on cancel passed.');
+}
+
+
+// Success view: the balance line only shows the number once the refreshed profile is above the order baseline.
+{
+  const x=app(), listeners={}; let credits=10;
+  x.c.CustomEvent=class{constructor(type){this.type=type;}}; x.c.dispatchEvent=()=>{};
+  x.c.addEventListener=(k,f)=>{(listeners[k]=listeners[k]||[]).push(f);};
+  x.c.removeEventListener=(k,f)=>{listeners[k]=(listeners[k]||[]).filter(g=>g!==f);};
+  x.c.VSOauth.getProfile=()=>({sub:'synthetic-owner',credits});
+  x.c.VSOauth.refreshProfile=async()=>true;
+  await x.start(); x.status=1; await x.tick(); await x.settle();
+  const bal=x.nodes.find(n=>n.className&&n.className.startsWith('payment-success-balance'));
+  const succ=x.nodes.find(n=>n.className==='payment-success');
+  assert.equal(succ.hidden,false,'success view shown');
+  assert.equal(bal.textContent,'Credits are on the way — this will refresh automatically.','not above baseline yet: pending text');
+  credits=5010;
+  (listeners['vs:credits-changed']||[]).forEach(f=>f({type:'vs:credits-changed'}));
+  assert.ok(bal.textContent.indexOf('Current credits:')===0 && bal.textContent.indexOf((5010).toLocaleString())>0,'after refresh: shows current balance');
+  // "Top up again" returns to the package view
+  x.nodes.find(n=>n.className==='payment-again').onclick();
+  assert.equal(succ.hidden,true,'continue top-up returns to packages');
+  console.log('Success view: pending text, balance after refresh, and continue-top-up return passed.');
+}

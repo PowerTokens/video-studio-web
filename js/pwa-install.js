@@ -13,6 +13,9 @@
   var DELAY_MS = 20000;
   var KEYBOARD_INSET_PX = 80;
   var SCROLL_INTERACT_PX = 80;
+  // Phones: no add-to-home-screen banner and no bottom download / add-home bar.
+  // Set window.VSW_PHONE_INSTALL_UI = true before this script (or flip this flag) to bring them back.
+  var PHONE_INSTALL_UI = false;
 
   var IOS_OTHER = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|YaBrowser|OPT\/|SamsungBrowser/i;
   var MOBILE_UA = /Android|iPhone|iPod|iPad|Mobile/i;
@@ -743,6 +746,13 @@
     if (typeof document === 'undefined') return;
     var run = function () {
       try {
+        if (!(PHONE_INSTALL_UI || window.VSW_PHONE_INSTALL_UI === true) && !isDesktop(navigator, window)) {
+          ['web-bottom-cta', 'pwa-install-root'].forEach(function (id) {
+            var node = document.getElementById(id);
+            if (node) node.setAttribute('hidden', '');
+          });
+          return;
+        }
         var c = createController({ window: window, navigator: navigator, document: document });
         root.__vswPwaController = c;
         c.mount();

@@ -78,7 +78,10 @@ assert.equal(requests.length,2);
 assert.equal(requests[1].url,'https://powertokens.ai/api/finance/get-order-info');
 assert.equal(requests[1].opts.headers.Authorization,'Bearer mock-token');
 assert.equal(JSON.parse(requests[1].opts.body).order_no,'ORDER_TEST_1');
-assert.equal(nodes.find(n=>n.tag==='p').textContent,'copy9');
+// Success now uses the dedicated success view; the old inline status text is no longer shown.
+assert.equal(nodes.find(n=>n.tag==='p'&&n.className==='payment-status').textContent,'');
+assert.equal(nodes.find(n=>n.className==='payment-success').hidden,false);
+assert.equal(nodes.find(n=>n.className==='payment-success-title').textContent,'Top-up successful');
 console.log('OAuth gate, create, CORS headers, status and refresh passed (mock network).');
 
 // Official cards remain selectable and create their fixed-price payloads.

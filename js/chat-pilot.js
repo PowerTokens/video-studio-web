@@ -836,6 +836,12 @@
     var pre = el('div', 'chat-plan-prompt-body', plan.prompt);
     if (plan.exampleId) pre.setAttribute('data-i18n', (lookupString('chat_example_' + plan.exampleId + '_prompt') ? 'chat_example_' : 'example_') + plan.exampleId + '_prompt');
     card.appendChild(pre);
+    var specCredits = estimateCredits(plan);
+    if (plan.duration && plan.resolution && typeof specCredits === 'number') {
+      var spec = el('p', 'chat-plan-spec', t('chat_plan_spec', String(plan.duration), String(plan.resolution), Number(specCredits).toLocaleString()));
+      spec.setAttribute('data-plan-spec', '');
+      card.appendChild(spec);
+    }
     var question = el('p', 'chat-plan-question', t('chat_use_or_change'));
     question.setAttribute('data-i18n', 'chat_use_or_change');
     card.appendChild(question);

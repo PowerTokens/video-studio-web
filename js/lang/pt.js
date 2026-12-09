@@ -25,7 +25,8 @@ VSI18n.register('pt', {
   oauth_callback_return: "Voltar ao Video Studio",
 
   chat_greeting_choices: "Olá! Conte o que quer filmar e vamos definir a cena. Ou escolha um ponto de partida:",
-  chat_use_prompt: "Usar este prompt",
+  chat_use_prompt: "Usar para gerar",
+  chat_plan_spec: "%s s · %s · cerca de %s créditos",
   chat_change_scene: "Outra cena",
   chat_add_detail: "Adicionar detalhes",
   chat_use_or_change: "Quer usar esta versão ou mudar algo?",

@@ -27,7 +27,8 @@ VSI18n.register('ko', {
   oauth_callback_return: "Video Studio로 돌아가기",
 
   chat_greeting_choices: "안녕하세요! 찍고 싶은 장면을 알려주시면 함께 구체화할게요. 주제를 골라 시작해도 좋아요:",
-  chat_use_prompt: "이 프롬프트 사용",
+  chat_use_prompt: "이걸로 생성하기",
+  chat_plan_spec: "%s초 · %s · 약 %s 크레딧",
   chat_change_scene: "다른 장면",
   chat_add_detail: "내용 추가하기",
   chat_use_or_change: "이대로 사용할까요, 수정할까요?",

@@ -27,7 +27,8 @@ VSI18n.register('en', {
   oauth_callback_return: "Return to Video Studio",
 
   chat_greeting_choices: "Hi! Tell me what you want to film and we’ll shape the shot together. Or pick a starting point:",
-  chat_use_prompt: "Use this prompt",
+  chat_use_prompt: "Use this to generate",
+  chat_plan_spec: "%s s · %s · about %s credits",
   chat_change_scene: "Try another scene",
   chat_add_detail: "Add my details",
   chat_use_or_change: "Want to use this, or change it?",
