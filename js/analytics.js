@@ -17,7 +17,7 @@
   var EVENTS = {
     payment_reconfirm_shown: true, payment_reconfirm_continue: true,
     credit_gate_shown: true, credit_gate_blocked: true, prompt_clear: true, chat_entry_click: true, chat_plan_ready: true, chat_need_login_show: true,
-    example_click: true, prompt_edited: true, login_return_unsigned: true,
+    example_click: true, prompt_edited: true,
     ai_plan_click: true, ai_plan_applied: true,
     app_open: true,
     login_success: true,
@@ -317,7 +317,7 @@
       state.session_started_at = saved.session_started_at || 0;
       state.last_activity = saved.last_activity || 0;
       state.app_open_session = saved.app_open_session || '';
-      state.queue = Array.isArray(saved.queue) ? saved.queue.filter(function (item) { return item.event !== 'session_end'; }) : [];
+      state.queue = Array.isArray(saved.queue) ? saved.queue.filter(function (item) { return item.event !== 'session_end' && item.event !== 'login_return_unsigned'; }) : [];
       state.has_logged_in_once = saved.has_logged_in_once === true;
       ['prev_session_id', 'prev_duration_ms', 'prev_active_ms'].forEach(function (key) { if (saved[key] != null) state[key] = saved[key]; });
       state.generation_seen = saved.generation_seen || {};
@@ -641,7 +641,7 @@
         delete state.prev_session_id; delete state.prev_duration_ms; delete state.prev_active_ms;
       }
     }
-    var rate = event === 'pwa_offer_shown' ? 0.1 :
+    var rate = (event === 'pwa_offer_shown' || event === 'example_click') ? 0.1 :
       ((event === 'app_open' || event === 'surface_open') && config().sampleNeverLoggedInEngagement && !state.has_logged_in_once ? 0.333 : null);
     persist();
     if (rate) {
@@ -1090,7 +1090,8 @@
     notifyLanguageSet: notifyLanguageSet,
     carryExampleCycle: carryExampleCycle,
     notifyExampleClick: notifyExampleClick, notifyPromptEdited: notifyPromptEdited,
-    notifyLoginReturnUnsigned: function (reason) { return track('login_return_unsigned', { return_reason: reason }); },
+    // Retained for older callers; this event is retired.
+    notifyLoginReturnUnsigned: function () { return false; },
     notifyGenerationStart: notifyGenerationStart,
     notifyGenerationFinish: notifyGenerationFinish,
     notifyVideoDownload: notifyVideoDownload,

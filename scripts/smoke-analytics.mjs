@@ -44,6 +44,8 @@ function load(oldConsent, utm) {
   sandbox.window = sandbox;
   sandbox.root = sandbox;
   vm.createContext(sandbox);
+  // Legacy lifecycle checks exercise full-volume mode; shipped sampling is tested below.
+  sandbox.VS_ANALYTICS_SAMPLE_NEVER_LOGGED_IN_ENGAGEMENT = false;
   vm.runInContext(fs.readFileSync(path.join(root, 'js/analytics-config.js'), 'utf8'), sandbox);
   vm.runInContext(fs.readFileSync(path.join(root, 'js/analytics.js'), 'utf8'), sandbox);
   const A = sandbox.VSAnalytics;
@@ -212,6 +214,8 @@ assert.ok(thrower.A.pending().length >= 1);
   sandbox.VS_POSTHOG_PROJECT_KEY = '';
   sandbox.VS_ANALYTICS_CONFIG = { posthogProjectKey: '', posthogHost: 'https://us.i.posthog.com' };
   vm.createContext(sandbox);
+  // Legacy lifecycle checks exercise full-volume mode; shipped sampling is tested below.
+  sandbox.VS_ANALYTICS_SAMPLE_NEVER_LOGGED_IN_ENGAGEMENT = false;
   vm.runInContext(fs.readFileSync(path.join(root, 'js/analytics-config.js'), 'utf8'), sandbox);
   // Force empty after the shipped config file (which may include a public token).
   sandbox.VS_POSTHOG_PROJECT_KEY = '';
@@ -291,6 +295,8 @@ assert.ok(sent.some((x) => x.event === 'video_download'));
   sandbox.VS_POSTHOG_PROJECT_KEY = 'phc_testkey1';
   sandbox.VS_POSTHOG_HOST = 'https://us.i.posthog.com';
   vm.createContext(sandbox);
+  // Legacy lifecycle checks exercise full-volume mode; shipped sampling is tested below.
+  sandbox.VS_ANALYTICS_SAMPLE_NEVER_LOGGED_IN_ENGAGEMENT = false;
   vm.runInContext(fs.readFileSync(path.join(root, 'js/analytics-config.js'), 'utf8'), sandbox);
   vm.runInContext(fs.readFileSync(path.join(root, 'js/analytics.js'), 'utf8'), sandbox);
   const B = sandbox.VSAnalytics;
@@ -372,6 +378,8 @@ assert.ok(sent.some((x) => x.event === 'video_download'));
   sandbox.window = sandbox;
   sandbox.VS_POSTHOG_PROJECT_KEY = 'phc_testkey1';
   vm.createContext(sandbox);
+  // Legacy lifecycle checks exercise full-volume mode; shipped sampling is tested below.
+  sandbox.VS_ANALYTICS_SAMPLE_NEVER_LOGGED_IN_ENGAGEMENT = false;
   vm.runInContext(fs.readFileSync(path.join(root, 'js/analytics-config.js'), 'utf8'), sandbox);
   sandbox.VS_POSTHOG_PROJECT_KEY = 'phc_testkey1';
   vm.runInContext(fs.readFileSync(path.join(root, 'js/analytics.js'), 'utf8'), sandbox);
@@ -456,6 +464,8 @@ assert.ok(sent.some((x) => x.event === 'video_download'));
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
   vm.createContext(sandbox);
+  // Legacy lifecycle checks exercise full-volume mode; shipped sampling is tested below.
+  sandbox.VS_ANALYTICS_SAMPLE_NEVER_LOGGED_IN_ENGAGEMENT = false;
   vm.runInContext(fs.readFileSync(path.join(root, 'js/analytics-config.js'), 'utf8'), sandbox);
   vm.runInContext(fs.readFileSync(path.join(root, 'js/analytics.js'), 'utf8'), sandbox);
   const S = sandbox.VSAnalytics;
@@ -519,6 +529,8 @@ assert.ok(sent.some((x) => x.event === 'video_download'));
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
   vm.createContext(sandbox);
+  // Legacy lifecycle checks exercise full-volume mode; shipped sampling is tested below.
+  sandbox.VS_ANALYTICS_SAMPLE_NEVER_LOGGED_IN_ENGAGEMENT = false;
   vm.runInContext(fs.readFileSync(path.join(root, 'js/analytics-config.js'), 'utf8'), sandbox);
   vm.runInContext(fs.readFileSync(path.join(root, 'js/analytics.js'), 'utf8'), sandbox);
   const S = sandbox.VSAnalytics;
@@ -576,6 +588,8 @@ assert.ok(sent.some((x) => x.event === 'video_download'));
     sandbox.globalThis = sandbox;
     sandbox.window = sandbox;
     vm.createContext(sandbox);
+    // Legacy lifecycle checks exercise full-volume mode; shipped sampling is tested below.
+    sandbox.VS_ANALYTICS_SAMPLE_NEVER_LOGGED_IN_ENGAGEMENT = false;
     vm.runInContext(fs.readFileSync(path.join(root, 'js/analytics-config.js'), 'utf8'), sandbox);
     vm.runInContext(fs.readFileSync(path.join(root, 'js/analytics.js'), 'utf8'), sandbox);
     const S = sandbox.VSAnalytics;
@@ -734,7 +748,7 @@ for (const event of ['payment_start','payment_checkout_opened','payment_failed',
 }
 console.log('UTM and payment event privacy passed.');
 
-for (const event of ['example_click', 'prompt_edited', 'login_return_unsigned']) {
+for (const event of ['example_click', 'prompt_edited']) {
   const p = A.sanitize(event, {example_id:'seal', quota_spent:7, prompt:'secret', credits:8, balance:9, amount:2});
   assert.equal(p.example_id, 'seal'); assert.equal(p.quota_spent, 7);
   for (const key of ['prompt','credits','balance','amount']) assert.ok(!(key in p));
@@ -743,13 +757,16 @@ for (const event of ['example_click', 'prompt_edited', 'login_return_unsigned'])
   assert.ok(['safari','chrome','firefox','edge','other'].includes(p.browser));
 }
 for (const source of ['header','account','chat','generate','billing','quota','credits_chip','dialog','other']) assert.equal(A.sanitize('login_start', {source}).source, source);
-for (const return_reason of ['back','reopen','missing_code']) assert.equal(A.sanitize('login_return_unsigned', {return_reason}).return_reason, return_reason);
+assert.equal(A.sanitize('login_return_unsigned', {}), null);
+assert.equal(A.track('login_return_unsigned', {}), false);
+assert.equal(A.notifyLoginReturnUnsigned('back'), false);
+assert.ok(!A.pending().some(x => x.event === 'login_return_unsigned'));
 const invalid = A.sanitize('example_click', {example_id:'private', quota_spent:true, quota_estimate:1000001, prompt_edited:'text', return_reason:'bad'});
 for (const key of ['example_id','quota_spent','quota_estimate','prompt_edited','return_reason']) assert.ok(!(key in invalid));
 
 // Starts count only accepted unique events and reset with the analytics session.
 {
-  const {A: a, sent: events, advance} = load();
+  const {A: a, sent: events, advance, store} = load();
   a.notifyExampleClick('chat', 'seal');
   a.carryExampleCycle('chat', 'generate', 'a changed plan');
   a.notifyGenerationStart('cycle-1', {prompt:'a changed plan'});
@@ -765,7 +782,7 @@ for (const key of ['example_id','quota_spent','quota_estimate','prompt_edited','
   assert.equal(starts[0].from_example,true);
   assert.equal(starts[0].example_id,'seal');
   assert.equal(starts[0].prompt_edited,true);
-  assert.equal(events.filter(e=>e.event==='example_click').length,1);
+  assert.equal(events.filter(e=>e.event==='example_click').length,a.installHash(JSON.parse(store['vsw.analytics.state']).install_id)%100<10?1:0);
   assert.equal(events.filter(e=>e.event==='prompt_edited').length,0);
   assert.equal(events.find(e=>e.event==='generation_success').properties.quota_spent,7);
   const chats=events.filter(e=>e.event==='chat_submit');
@@ -807,7 +824,7 @@ for (const search of ['', '?error=access_denied', '?code=x&state=wrong', '?code=
   assert.ok(!events.includes('reopen'));
   pending['vsw.oauth.state']='new'; pending['vsw.oauth.code_verifier']='new';
   handlers.load(); handlers.pageshow({persisted:true});
-  assert.ok(events.includes('reopen')); assert.ok(events.includes('back'));
+  assert.deepEqual(events,[]);
 }
 console.log('Funnel wiring regressions passed.');
 
@@ -839,12 +856,13 @@ for (const event of ["payment_reconfirm_shown","prompt_clear"]) assert.ok(!("rea
     const sent = [];
     let counter = 0;
     const box = {Date, Math, JSON, Uint8Array, console,
-      VS_ANALYTICS_CONFIG:{sampleNeverLoggedInEngagement:sample},
+      VS_ANALYTICS_CONFIG:sample===null?{}:{sampleNeverLoggedInEngagement:sample},
       localStorage:{getItem:k=>store[k] || null, setItem:(k,v)=>store[k]=v},
       crypto:{getRandomValues:a=>{a.fill(++counter);return a;}},
       setTimeout:()=>0, navigator:{}, document:{addEventListener(){}}, addEventListener(){}};
     box.globalThis = box;
     vm.createContext(box);
+    vm.runInContext(configSrc,box);
     vm.runInContext(fs.readFileSync(path.join(root,'js/analytics.js'),'utf8'),box);
     const A = box.VSAnalytics;
     const opts = {now:()=>clock, storage:box.localStorage, transport:item=>sent.push(item), setTimeout:()=>0, initialSurface:initial};
@@ -930,10 +948,53 @@ for (const event of ["payment_reconfirm_shown","prompt_clear"]) assert.ok(!("rea
   override.A.notifySurfaceOpen('tasks');override.events();
   assert.equal(override.sent[0].event,'surface_open');
   assert.ok(!('sample_rate' in override.sent[0].properties));
+  // Shipped default: dropped guests, retained guests, login persistence and explicit override.
+  for (const [id,,,bucket] of vectors) {
+    const guest = client({id,sample:null});
+    guest.A.notifySurfaceOpen('chat');
+    assert.equal(guest.events().length,bucket===0?2:0);
+    assert.ok(guest.sent.every(x=>x.properties.sample_rate===0.333));
+    guest.A.notifyLoginSuccess({});guest.events();
+    clock += 31*60*1000;
+    const returning = client({id,store:guest.store,sample:null});
+    assert.deepEqual(returning.events(),['app_open']);
+    assert.ok(!('sample_rate' in returning.sent[0].properties));
+  }
+  const fullOverride = client({id:vectors[1][0],beforeBoot:true,sample:null});
+  fullOverride.box.VS_ANALYTICS_SAMPLE_NEVER_LOGGED_IN_ENGAGEMENT = false;
+  fullOverride.A.boot(fullOverride.opts);
+  assert.deepEqual(fullOverride.events(),['app_open']);
+  assert.ok(!('sample_rate' in fullOverride.sent[0].properties));
+  const forceSample = client({id:vectors[1][0],beforeBoot:true,sample:false});
+  forceSample.box.VS_ANALYTICS_SAMPLE_NEVER_LOGGED_IN_ENGAGEMENT = true;
+  forceSample.A.boot(forceSample.opts);
+  assert.deepEqual(forceSample.events(),[]);
+  // Capture across 1,000 deterministic installs: same bucket as PWA, never per-click random.
+  let exampleInstalls = 0;
+  for (let i=0;i<1000;i++) {
+    const id = '00000000-0000-4000-8000-'+String(i).padStart(12,'0');
+    const example = client({id,sample:null});
+    example.A.notifyExampleClick('generate','shopping');
+    example.A.notifyExampleClick('generate','seal');
+    example.events();
+    const clicks = example.sent.filter(x=>x.event==='example_click');
+    const included = example.A.installHash(id)%100<10;
+    assert.equal(clicks.length,included?2:0);
+    assert.ok(clicks.every(x=>x.properties.sample_rate===0.1));
+    if (included) exampleInstalls++;
+  }
+  assert.ok(exampleInstalls>=80 && exampleInstalls<=120);
+  console.log('Example sample: '+exampleInstalls+'/1000 installs retained.');
+  // Retired events cannot enter the queue, including old persisted retries.
+  const retired = client({store:{[stateKey]:JSON.stringify({consent:'granted',install_id:vectors[1][0],queue:[{event:'login_return_unsigned',properties:{}}]})},sample:null});
+  assert.equal(retired.A.track('login_return_unsigned',{}),false);
+  assert.equal(retired.A.notifyLoginReturnUnsigned('back'),false);
+  assert.ok(!retired.A.pending().some(x=>x.event==='login_return_unsigned'));
+  assert.ok(!retired.events().includes('login_return_unsigned'));
   const app = fs.readFileSync(path.join(root,'js/app.js'),'utf8');
   const fn = app.slice(app.indexOf('  function applyExample(id'),app.indexOf('  function applyExample(id')+600);
   const guard = fn.match(/if \(opts.userClick === true && window.VSAnalytics\) window.VSAnalytics.notifyExampleClick\('generate', id\);/)[0];
-  const chip = client();chip.events();chip.sent.length=0;
+  const chip = client({id:vectors[3][0]});chip.events();chip.sent.length=0;
   for (const opts of [{skipScroll:true},{userClick:true}]) {
     vm.runInNewContext(guard,{opts,id:'shopping',window:{VSAnalytics:chip.A}});
     const names=chip.events();
@@ -990,7 +1051,7 @@ for (const event of ["payment_reconfirm_shown","prompt_clear"]) assert.ok(!("rea
   console.log('Reduction lifecycle, sampling, migration and click regressions passed.');
 }
 
-// Deploy regeneration must preserve the disabled default and an existing override.
+// Deploy regeneration must preserve the enabled default and an existing override.
 {
   const {execFileSync} = await import('node:child_process');
   const {tmpdir} = await import('node:os');
@@ -1005,7 +1066,7 @@ for (const event of ["payment_reconfirm_shown","prompt_clear"]) assert.ok(!("rea
         const box = {VS_ANALYTICS_CONFIG: override === undefined ? {} : {sampleNeverLoggedInEngagement:override}};
         vm.createContext(box);
         vm.runInContext(fs.readFileSync(out,'utf8'),box);
-        assert.equal(box.VS_ANALYTICS_CONFIG.sampleNeverLoggedInEngagement,override===true);
+        assert.equal(box.VS_ANALYTICS_CONFIG.sampleNeverLoggedInEngagement,override!==false);
       }
     }
   } finally {fs.rmSync(dir,{recursive:true,force:true});}

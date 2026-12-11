@@ -40,7 +40,7 @@ await first.VSOauth.handleCallback(query);assert.equal(exchanges,2);assert.equal
 first.VSOauth.clearSession();await first.VSOauth.handleCallback(query);assert.equal(exchanges,2);assert.equal(failures.length,0);
 await first.VSOauth.handleCallback('?code=fake&state=unknown');assert.equal(failures.at(-1).authReason,'state_mismatch');
 await first.VSOauth.handleCallback('');
-assert.equal(unsigned.at(-1),'missing_code');
+assert.deepEqual(unsigned,[]);
 assert.equal(failures.length,1); // Only the real state_mismatch above.
 // Exercise the actual Generate gate; only the rendered confirm invokes OAuth.
 const app=fs.readFileSync('js/app.js','utf8');

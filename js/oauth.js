@@ -116,19 +116,14 @@
     if (ownedState && ownedState === ssGet(SS_STATE) && !isLoggedIn()) retryable = true;
   }
 
-  function notifyPendingReturn(reason) {
-    try {
-      if (ssGet(SS_STATE) && ssGet(SS_VERIFIER) && !getAccessToken() && root.VSAnalytics) root.VSAnalytics.notifyLoginReturnUnsigned(reason);
-    } catch (e) { /* analytics fails open */ }
-  }
   if (root.addEventListener) {
-    root.addEventListener('pageshow', function (event) { markLoginReturn(); if (event.persisted) notifyPendingReturn('back'); });
+    root.addEventListener('pageshow', function () { markLoginReturn(); });
     if (root.document && root.document.addEventListener) root.document.addEventListener('visibilitychange', function () {
       if (root.document.hidden) wasHidden = true;
       else if (wasHidden) { wasHidden = false; markLoginReturn(); }
     });
     root.addEventListener('load', function () {
-      if (!/oauth\/callback/.test(root.location.pathname || '')) { markLoginReturn(); notifyPendingReturn('reopen'); }
+      if (!/oauth\/callback/.test(root.location.pathname || '')) { markLoginReturn(); }
     });
   }
 
@@ -370,7 +365,6 @@
     var code = params.get('code');
     var state = params.get('state');
     if (!code || !state) {
-      try { if (root.VSAnalytics) root.VSAnalytics.notifyLoginReturnUnsigned('missing_code'); } catch (e) {}
       clearPendingLogin();
       return Promise.resolve({ ok: false, error: 'missing_code' });
     }

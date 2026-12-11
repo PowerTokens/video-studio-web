@@ -90,7 +90,7 @@ if (format === 'committed') {
     posthogProjectKey: existing.posthogProjectKey || ${JSON.stringify(key)},
     posthogHost: existing.posthogHost || ${JSON.stringify(host)},
     environment: existing.environment || 'production',
-    sampleNeverLoggedInEngagement: existing.sampleNeverLoggedInEngagement === true
+    sampleNeverLoggedInEngagement: existing.sampleNeverLoggedInEngagement !== false
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 `;
@@ -105,7 +105,7 @@ if (format === 'committed') {
   root.VS_ANALYTICS_CONFIG = {
     posthogProjectKey: ${JSON.stringify(key)},
     posthogHost: ${JSON.stringify(host)},
-    sampleNeverLoggedInEngagement: (root.VS_ANALYTICS_CONFIG || {}).sampleNeverLoggedInEngagement === true
+    sampleNeverLoggedInEngagement: (root.VS_ANALYTICS_CONFIG || {}).sampleNeverLoggedInEngagement !== false
   };
   root.VS_POSTHOG_PROJECT_KEY = root.VS_ANALYTICS_CONFIG.posthogProjectKey;
   root.VS_POSTHOG_HOST = root.VS_ANALYTICS_CONFIG.posthogHost;

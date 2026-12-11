@@ -216,7 +216,7 @@ or live order is created by these tests.
 
 `quota_spent` and `quota_estimate` accept integers from 0 through 1000000. The latter uses an existing catalog estimate. `quota_spent` is the known job cost at generation success, omitted when unknown or invalid. It is not a wallet delta. Shared balance refreshes are never used. Never use credits, balance, amount, or credit-prefixed property names. Forbidden keys remain rejected even if allowlisted.
 
-`login_start` accepts header, account, chat, generate, billing, quota, credits_chip, dialog, other sources. `login_return_unsigned` accepts back, reopen, missing_code reasons. Web hooks pending PKCE on pageshow and reopen and emits missing_code from the callback. Desktop uses ephemeral loopback OAuth and emits missing_code when that callback lacks a code.
+`login_start` accepts header, account, chat, generate, billing, quota, credits_chip, dialog, other sources. Web no longer sends `login_return_unsigned` (back, reopen or missing_code); stored retries are discarded. Login start, success and failed events are unchanged.
 
 Every event includes device_class and os enums. Web also includes browser, is_pwa, is_in_app_browser. No raw user-agent is captured. Desktop has no example chips. `payment_success` retains its existing notification and deduplication flow.
 
@@ -263,23 +263,25 @@ Offline validation: `node scripts/smoke-payment-outcomes.mjs`, `node scripts/smo
 
 Reconfirm shown reasons: resume for an existing profile, signin otherwise. Continue carries no event-specific properties and fires immediately before login after validation. No profile data is captured. Generate gate visibility is captured once per hidden-to-visible transition; selection is optional and limited to preset-5 / preset-20 / preset-50. Blocked is emitted only on an attempted submit shortfall. Clear uses surface generate or chat, reason button or (Generate only) example_deselect, and does not emit prompt_edited. Chat entry sources: generate_banner, tab, panel_show; AI-plan entry remains ai_plan_click. Plan readiness carries no content. Login gate source: send. Billing accepts generate_tip and quota_tip; task cards retain quota. Suggested preselection emits no package selection. All hooks fail open.
 
-## Engagement sampling (default off)
+## Engagement and example sampling
 
-`VS_ANALYTICS_CONFIG.sampleNeverLoggedInEngagement` defaults to `false` in both
+`VS_ANALYTICS_CONFIG.sampleNeverLoggedInEngagement` defaults to `true` in both
 committed and generated config; existing boolean overrides are preserved.
 `window.VS_ANALYTICS_SAMPLE_NEVER_LOGGED_IN_ENGAGEMENT` takes precedence.
-When true, only never-logged-in installs’ `app_open` / `surface_open` use a
+The shipped default is enabled. Only never-logged-in installs’ `app_open` / `surface_open` use a
 one-third device sample (`sample_rate=0.333`). `login_success` persists
 `has_logged_in_once=true`; logout retains it, with no account identifier.
-Login, generation, quota and payment remain full volume. When off, engagement
+`login_start`, `login_success`, `login_failed`, all `generation_*`, all `chat_*`, `credit_gate_shown`, `billing_click` and every `payment_*` event remain full volume. With an explicit false override, engagement
 has no `sample_rate`. Sampled counts need inverse-rate weighting; funnels
 mixing sampled opens and full-volume conversions require care.
 
-Both samples use the pure uint32 hash: strip hyphens, lowercase, start n=0,
-then `n=(n*33+charCode)>>>0`. PWA sends when n%100<10, engagement when n%3=0.
+All three samples use the pure uint32 hash: strip hyphens, lowercase, start n=0,
+then `n=(n*33+charCode)>>>0`. PWA offers and example clicks send when n%100<10; engagement sends when n%3=0.
 Unsampled offers are still marked handled for the session. Only numeric 0.1,
 0.333 or 1 pass the sample-rate whitelist. Initial surfaces share the safe
 surface enum; previous session identifiers share the 80-character limit.
 
-`example_click` records explicit chip clicks only (`opts.userClick === true`).
+`example_click` sends only for a deterministic 10% of installs, with `sample_rate=0.1`; other installs send no example clicks. This uses the same install bucket as `pwa_offer_shown`, independently of login or the engagement override. Weight sampled example counts by ×10. It records explicit chip clicks only (`opts.userClick === true`).
 Automatic Generate preset filling emits no click. Chat chip behavior is unchanged.
+
+Pages deployment runs `node scripts/prepare-analytics-config.mjs --format committed --out js/analytics-config.js` before copying the site to `_site/`. The generator reads `VS_POSTHOG_PROJECT_KEY` and `VS_POSTHOG_HOST` from repository secrets; the sampling default is written as true by code, not read from an environment variable. Local generated config also defaults to true and preserves an existing false override.

@@ -22,6 +22,6 @@
     posthogProjectKey: existing.posthogProjectKey || "",
     posthogHost: existing.posthogHost || "https://us.i.posthog.com",
     environment: existing.environment || 'production',
-    sampleNeverLoggedInEngagement: existing.sampleNeverLoggedInEngagement === true
+    sampleNeverLoggedInEngagement: existing.sampleNeverLoggedInEngagement !== false
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
