@@ -389,7 +389,6 @@
     };
     var links = el('div'); links.className = 'payment-links';
     var history = el('a', c[13], links); history.href = 'https://powertokens.ai/billing'; history.target = '_blank'; history.rel = 'noopener';
-    var feedback = el('a', c[14] + ': service@powertokens.ai', links); feedback.href = 'mailto:service@powertokens.ai';
     var noteCopy = root.VSPaymentCopy || {};
     var noteText = typeof c[25] === 'string' ? c[25] : (noteCopy.en && typeof noteCopy.en[25] === 'string' ? noteCopy.en[25] : null);
     if (noteText) el('p', noteText, links).className = 'payment-video-note';
