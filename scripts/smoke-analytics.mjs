@@ -1082,10 +1082,10 @@ for (const event of ["payment_reconfirm_shown","prompt_clear"]) assert.ok(!("rea
     assert.equal(A.sanitize('payment_success',{[key]:values[0]})[key],undefined);
   }
   for(const result of enums.result){
-    const p=A.sanitize('payment_status_check',{result,error_code:'NETWORK',skip_reason:'token_expired',order_no:'private',amount:5,credits:5000,token:'private',email:'private@example.com'});
+    const p=A.sanitize('payment_status_check',{result,error_code:'NETWORK',skip_reason:'token_expired',order_no:'private',orderNo:'private',amount:5,credits:5000,token:'private',access_token:'private',email:'private@example.com'});
     assert.equal(p.error_code,result==='error'?'NETWORK':undefined);
     assert.equal(p.skip_reason,result==='skipped'?'token_expired':undefined);
-    for(const key of ['order_no','amount','credits','token','email']) assert.equal(p[key],undefined);
+    for(const key of ['order_no','orderNo','amount','credits','token','access_token','email']) assert.equal(p[key],undefined);
   }
   assert.equal(A.sanitize('payment_status_check',{result:'error',error_code:'private'}).error_code,undefined);
   console.log('Payment status enum and conditional privacy checks passed.');

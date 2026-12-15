@@ -122,16 +122,26 @@ console.log('Both terminal events passed analytics consent, sanitize, dedupe, qu
   for(let i=0;i<8;i++){x.c.VSPayment.resume();await x.settle();}
   const skipped=x.events.filter(e=>e.event==='status_check'&&e.props.result==='skipped');
   assert.equal(skipped.length,1);assert.equal(skipped[0].props.skip_reason,'token_expired');
-  x.c.VSOauth.isLoggedIn=()=>true;x.c.VSOauth.getAccessToken=()=> 'fresh-synthetic';x.status=1;
-  for(let i=0;i<4;i++){x.c.VSPayment.resume();await x.settle();}
-  assert.equal(x.events.filter(e=>e.event==='success').length,1);
-  assert.equal(x.events.filter(e=>e.event==='status_check'&&e.props.result==='paid').length,1);
-  assert.equal(x.events.at(-3).props.result,'paid','final diagnostic immediately precedes success and flush');
+  assert.ok(x.timers.size,'signed-out pending orders keep polling');
+  await x.tick();
+  assert.equal(x.events.filter(e=>e.event==='status_check'&&e.props.skip_reason==='token_expired').length,1);
+  assert.equal(x.nodes.filter(n=>n.className==='payment-recovery').length,0);
+  const before=x.nodes.length;
+  await x.tick();assert.equal(x.nodes.length,before,'signed-out checks create no UI');
+  // Fresh app instance models a normal OAuth return with the same owner and storage.
+  const returned=app(x.storage);returned.status=1;returned.handlers.load();await returned.settle();
+  for(let i=0;i<4;i++){returned.handlers.pageshow();returned.handlers.focus();await returned.settle();}
+  assert.equal(returned.events.filter(e=>e.event==='success').length,1);
+  assert.equal(returned.events.filter(e=>e.event==='status_check'&&e.props.result==='paid').length,1);
+  assert.equal(returned.events.at(-3).props.result,'paid','final diagnostic immediately precedes success and flush');
+  const reloaded=app(returned.storage);reloaded.status=1;reloaded.handlers.load();await reloaded.settle();
+  assert.equal(reloaded.events.length,0,'completed order is not re-emitted on another reload');
+  assert.equal(returned.nodes.length,0,'automatic recovery creates no elements');
   const y=app();await y.start();y.c.fetch=async()=>{throw Error('offline secret');};
   for(let i=0;i<8;i++){y.c.VSPayment.resume();await y.settle();}
   const errors=y.events.filter(e=>e.event==='status_check'&&e.props.result==='error');
   assert.equal(errors.length,1);assert.equal(errors[0].props.error_code,'NETWORK');
-  for(const e of [...x.events,...y.events].filter(e=>e.event==='status_check')){
+  for(const e of [...x.events,...returned.events,...y.events].filter(e=>e.event==='status_check')){
     assert.ok(Object.keys(e.props).every(k=>['package_id','channel','result','skip_reason','error_code','attempt_bucket','order_age_bucket'].includes(k)));
     assert.doesNotMatch(JSON.stringify(e.props),/ORDER_TEST|synthetic|offline secret|order_no|amount|credits|access_token|email/);
   }

@@ -302,6 +302,7 @@ Each distinct non-final result/skip reason is emitted once per order per page
 session (errors share one observation regardless of error bucket). Final
 `paid`/`failed` is emitted immediately before the once-only
 `payment_success`/`payment_cancelled`, behind the existing persistent done key.
-Analytics remains fail-open. An expired session with pending orders, or a
-missing session with orders owned by the stored profile, shows a slim localized
-sign-in prompt; the billing login flow resumes checks after OAuth return.
+Analytics remains fail-open. Pending orders keep polling while signed out. Any
+normal sign-in path returning to the app restores the same owner’s orders and
+checks them on load; pageshow, focus and visible-page resume also trigger checks.
+No payment recovery UI is added.

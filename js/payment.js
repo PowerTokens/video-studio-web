@@ -60,7 +60,6 @@
   var pendingPrefix = 'vs-payment.pending.', donePrefix = 'vs-payment.done.';
   var retention = 48 * 60 * 60 * 1000, orders = Object.create(null);
   var observations = Object.create(null), attempts = Object.create(null);
-  var recoveryOptions = {}, recoveryPrompt;
   function statusCheck(pending, result, details) {
     // Local order references stay in memory/storage; only enum buckets leave this module.
     var seen = observations[pending.order] || (observations[pending.order] = Object.create(null));
@@ -76,32 +75,6 @@
   function sessionState() {
     var O = root.VSOauth;
     return O && O.tokenState ? O.tokenState() : O && O.getAccessToken() ? 'valid' : 'none';
-  }
-  function syncRecoveryPrompt() {
-    var doc = root.document;
-    if (!doc || !doc.querySelector || !doc.body) return;
-    var state = sessionState();
-    var needed = state !== 'valid' && Object.keys(orders).some(function (id) {
-      return state === 'expired' || orders[id].owner === ownerId();
-    });
-    if (!needed) { if (recoveryPrompt) recoveryPrompt.hidden = true; return; }
-    if (!recoveryPrompt) {
-      recoveryPrompt = doc.createElement('aside');
-      recoveryPrompt.className = 'payment-recovery';
-      recoveryPrompt.setAttribute('role', 'status');
-      var text = doc.createElement('span'), button = doc.createElement('button');
-      button.type = 'button'; button.className = 'payment-recovery-signin';
-      button.onclick = function () { if (recoveryOptions.login) recoveryOptions.login(); };
-      recoveryPrompt.appendChild(text); recoveryPrompt.appendChild(button);
-      var header = doc.querySelector('.app-header');
-      if (header) header.insertAdjacentElement('afterend', recoveryPrompt);
-      else doc.body.appendChild(recoveryPrompt);
-    }
-    var lang = (doc.documentElement.lang || recoveryOptions.lang || 'en').split('-')[0];
-    var copies = root.VSPaymentCopy || {}, copy = copies[lang] || copies.en || [];
-    recoveryPrompt.children[0].textContent = copy[32] || 'Sign in to confirm your payment';
-    recoveryPrompt.children[1].textContent = copy[33] || 'Sign in';
-    recoveryPrompt.hidden = false;
   }
   function ownerId() {
     var profile = root.VSOauth && root.VSOauth.getProfile() || {};
@@ -189,7 +162,6 @@
     clearTimeout(timer);
     restore();
     var O = root.VSOauth;
-    syncRecoveryPrompt();
     if (!O || !O.isLoggedIn() || !O.getAccessToken()) {
       Object.keys(orders).forEach(function (id) {
         statusCheck(orders[id], 'skipped', {skip_reason:sessionState() === 'expired' ? 'token_expired' : 'signed_out'});
@@ -248,8 +220,7 @@
       busy = false;
       restore();
       update();
-      syncRecoveryPrompt();
-      if (active) timer = setTimeout(check, 4000);
+      if (Object.keys(orders).length) timer = setTimeout(check, 4000);
     }
   }
   function resume() { check(); }
@@ -281,7 +252,6 @@
     } catch (_) { clearIntent(); return null; }
   }
   function resumeIntent(options) {
-    recoveryOptions = options || {};
     resume();
     var intent = readIntent();
     if (!intent || !root.VSOauth || !root.VSOauth.isLoggedIn()) return;
@@ -516,5 +486,5 @@
     syncWaiting();
     if (active) check();
   }
-  root.VSPayment = {show:show, resumeIntent:resumeIntent, resume:resume, refreshPrompt:syncRecoveryPrompt, payload:payload, validRedirect:validRedirect};
+  root.VSPayment = {show:show, resumeIntent:resumeIntent, resume:resume, payload:payload, validRedirect:validRedirect};
 })(globalThis);

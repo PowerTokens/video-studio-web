@@ -29,11 +29,13 @@ try {
  for(const lang of ['zh','en'])for(const width of [390,1440]){
   const context=await browser.newContext({viewport:{width,height:width===390?844:900}});
   let paid=false,networkFailure=false,credit=10;
+  const delivered=[];
+  await context.exposeBinding('recordPayment',(_source,item)=>{if(item.event.startsWith('payment_'))delivered.push(item);});
   await context.route('**/*',async route=>{
    const url=route.request().url();
    if(url.startsWith(origin)) {
     if(new URL(url).pathname==='/js/analytics.js')return route.fulfill({contentType:'text/javascript',body:await readFile('js/analytics.js','utf8')+`
-(function(){var boot=VSAnalytics.boot;VSAnalytics.boot=function(opts){return boot(Object.assign({},opts,{transport:function(){throw Error('hold test queue');},setTimeout:function(){return 0;}}));};})();`});
+(function(){var boot=VSAnalytics.boot;VSAnalytics.boot=function(opts){return boot(Object.assign({},opts,{transport:function(item){window.recordPayment(item);},setTimeout:function(){return 0;}}));};})();`});
     return route.continue();
    }
    if(url.includes('/finance/get-order-info')){
@@ -44,48 +46,50 @@ try {
    return route.fulfill({status:200,contentType:'application/json',body:'{}'});
   });
   await context.addInitScript(lang=>{
+   if(localStorage.getItem('test-seeded'))return;
+   localStorage.setItem('test-seeded','1');
    localStorage.setItem('vsw.lang',JSON.stringify(lang));
    localStorage.setItem('vsw.oauth_profile',JSON.stringify({sub:'browser-owner',credits:10}));
    localStorage.setItem('vsw.oauth_token',JSON.stringify({access_token:'synthetic-expired',expires_at:Date.now()-60000}));
-   localStorage.setItem('vs-payment.pending.BROWSER_ORDER',JSON.stringify({order:'BROWSER_ORDER',owner:'browser-owner',created_at:Date.now()-600000,baseline:10,package_id:35,channel:'limeng'}));
    // Keep the real sanitized analytics queue available for assertions.
    window.VS_ANALYTICS_CONFIG={posthogProjectKey:'',environment:'test'};
   },lang);
   const page=await context.newPage();await page.goto(origin);
-  const prompt=page.locator('.payment-recovery');await prompt.waitFor({state:'visible'});
-  assert.equal(await prompt.locator('span').innerText(),lang==='zh'?'登录以确认你的付款':'Sign in to confirm your payment');
-  const events=()=>page.evaluate(()=>VSAnalytics.pending().filter(e=>e.event.startsWith('payment_')));
+  await page.waitForFunction(()=>window.VSPayment && window.VSAnalytics);
+  const structure=()=>page.evaluate(()=>Array.from(document.body.querySelectorAll('*'),n=>[n.tagName,n.id,n.className]));
+  const baseline=await structure();
+  await page.evaluate(()=>localStorage.setItem('vs-payment.pending.BROWSER_ORDER',JSON.stringify({order:'BROWSER_ORDER',owner:'browser-owner',created_at:Date.now()-600000,baseline:10,package_id:35,channel:'limeng'})));
+  await page.reload();
+  await page.waitForFunction(()=>window.VSPayment && window.VSAnalytics);
+  assert.equal(await page.locator('.payment-recovery').count(),0);
+  assert.deepEqual(await structure(),baseline,'pending order with expired token adds no elements');
+  const events=async()=>{await page.evaluate(()=>VSAnalytics.flush());await page.waitForTimeout(30);return delivered;};
   for(let i=0;i<5;i++) {await page.evaluate(()=>VSPayment.resume());await page.waitForTimeout(20);}
   let queue=await events();
   assert.equal(queue.filter(e=>e.event==='payment_status_check'&&e.properties.skip_reason==='token_expired').length,1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no horizontal overflow');
-  await page.screenshot({path:`${out}/prompt-${lang}-${width}.png`,fullPage:false});
-  await page.evaluate(()=>{
-   window.__loginCalls=0;
-   VSOauth.startLogin=async opts=>{window.__loginCalls++;window.__loginSource=opts.source;return {navigating:false};};
-   // The final event calls flush: retain queue for assertions without changing track/sanitize.
-   VSAnalytics.flush=()=>{};
-  });
-  await prompt.locator('button').click();
-  assert.equal(await page.evaluate(()=>window.__loginCalls),1);
-  assert.equal(await page.evaluate(()=>window.__loginSource),'billing');
+  await page.screenshot({path:`${out}/nobanner-${lang}-${width}.png`,fullPage:false});
+  // Normal OAuth return: fresh stored credentials, then a full document reload.
+  // No payment dialog or resumeIntent call is needed to recover the saved order.
   await page.evaluate(()=>localStorage.setItem('vsw.oauth_token',JSON.stringify({access_token:'synthetic-fresh',expires_at:Date.now()+1800000})));
-  // Exercise the existing success dialog while returning from sign-in.
-  await page.evaluate(lang=>VSPayment.show({lang,login(){},refresh(){}}),lang);
   networkFailure=true;
+  await page.reload();
+  await page.waitForFunction(()=>window.VSPayment && window.VSAnalytics);
   for(let i=0;i<5;i++){await page.evaluate(()=>VSPayment.resume());await page.waitForTimeout(60);}
   queue=await events();
   assert.equal(queue.filter(e=>e.event==='payment_status_check'&&e.properties.result==='error'&&e.properties.error_code==='NETWORK').length,1);
   networkFailure=false;paid=true;credit=5010;
-  await page.evaluate(()=>VSPayment.resume());
-  await page.locator('.payment-success').waitFor({state:'visible'});
-  await prompt.waitFor({state:'hidden'});
+  await page.reload();
+  await page.waitForFunction(()=>localStorage.getItem('vs-payment.done.BROWSER_ORDER'));
+  assert.equal(await page.locator('.payment-recovery').count(),0);
   for(let i=0;i<4;i++){await page.evaluate(()=>{VSPayment.resume();dispatchEvent(new Event('focus'));});await page.waitForTimeout(30);}
+  await page.reload();
+  await page.waitForFunction(()=>window.VSPayment && window.VSAnalytics);
+  await page.evaluate(()=>{dispatchEvent(new Event('pageshow'));dispatchEvent(new Event('focus'));});
   queue=await events();
   assert.equal(queue.filter(e=>e.event==='payment_success').length,1);
   assert.equal(queue.filter(e=>e.event==='payment_status_check'&&e.properties.result==='paid').length,1);
   assert.equal(await page.evaluate(()=>VSOauth.getProfile().credits),5010);
-  assert.match(await page.locator('.payment-success-balance').innerText(),/5[,.]?010/);
   for(const e of queue.filter(e=>e.event==='payment_status_check')){
    for(const key of ['order_no','orderNo','amount','credits','token','access_token','email'])assert.ok(!(key in e.properties));
    assert.doesNotMatch(JSON.stringify(e.properties),/BROWSER_ORDER|synthetic-|browser-owner/);
@@ -93,8 +97,8 @@ try {
    for(const [key,values]of Object.entries(enums))if(key in e.properties)assert.ok(values.includes(e.properties[key]));
   }
   await page.evaluate(()=>{localStorage.removeItem('vsw.oauth_token');VSPayment.resume();});
-  await prompt.waitFor({state:'hidden'});
+  assert.equal(await page.locator('.payment-recovery').count(),0);
   await context.close();
-  console.log(`Payment recovery Chrome PASS: ${lang} ${width}px, expired prompt, billing login, bounded network error, success once, credits refreshed`);
+  console.log(`Payment recovery Chrome PASS: ${lang} ${width}px, no added UI, OAuth-style reload, bounded network error, success once across resume/reload, credits refreshed`);
  }
 } finally {if(browser)await browser.close();await new Promise(r=>server.close(r));}
