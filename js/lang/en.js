@@ -306,6 +306,8 @@ VSI18n.register('en', {
   preset_sample_label: "Example preview",
   preset_sample_note: "Sample only — click Generate video for your own clip.",
   example_any_model: "Any model",
+  preset_play: "Play example video",
+  gen_signin_close: "Close",
   preset_mute: "Mute",
   preset_unmute: "Unmute",
   header_login_short: "Sign in",

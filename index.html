@@ -14,15 +14,15 @@
 <link rel="icon" type="image/png" href="assets/logo-88.png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" sizes="180x180">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/style.css?v=20261211-happywan">
+<link rel="stylesheet" href="css/style.css?v=20261215-generate-gate">
 <link rel="stylesheet" href="css/ui-preview.css?v=20261211-round5">
-<link rel="preload" href="js/i18n.js?v=20261208-conv" as="script">
+<link rel="preload" href="js/i18n.js?v=20261215-generate-gate" as="script">
 <link rel="preload" href="js/models.js?v=20261211-happywan" as="script">
 <link rel="preload" href="js/api.js?v=20261203-errorcopy" as="script">
 <link rel="preload" href="js/utm.js?v=20261104-LoginGate" as="script">
 <link rel="preload" href="js/oauth.js?v=20261211-reduce2" as="script">
-<link rel="preload" href="js/chat-pilot.js?v=20261209-batch1" as="script">
-<link rel="preload" href="js/app.js?v=20261211-round5" as="script">
+<link rel="preload" href="js/chat-pilot.js?v=20261215-chat-lang" as="script">
+<link rel="preload" href="js/app.js?v=20261215-generate-gate" as="script">
 </head>
 <body>
 <noscript><div class="mock-banner">本页需要启用 JavaScript 才能生成视频。Please enable JavaScript.</div></noscript>
@@ -393,7 +393,14 @@
   </div>
 </div>
 
-<script src="js/i18n.js?v=20261208-conv"></script>
+<dialog id="gen-signin-dialog" class="gen-signin-dialog" aria-labelledby="gen-signin-dialog-title" aria-describedby="gen-signin-dialog-body">
+  <button type="button" id="gen-signin-dialog-close" class="gen-signin-dialog-close" aria-label="关闭">×</button>
+  <h2 id="gen-signin-dialog-title" data-i18n="gen_signin_title">登录后即可生成</h2>
+  <p id="gen-signin-dialog-body" data-i18n="gen_signin_body"></p>
+  <button type="button" id="gen-signin-dialog-button" class="btn btn-accent" data-i18n="oauth_login" autofocus>登录 PowerTokens</button>
+</dialog>
+
+<script src="js/i18n.js?v=20261215-generate-gate"></script>
 <!-- Language packs are loaded on demand by the catalog in i18n.js. -->
 <script src="js/analytics-config.js?v=20261211-reduce2"></script>
 <script src="js/analytics.js?v=20261211-reduce2"></script>
@@ -404,8 +411,8 @@
   <script src="js/payment-packages.js?v=20261113-packages2"></script>
   <script src="js/payment-copy.js?v=20261209-batch1"></script>
   <script src="js/payment.js?v=20261209-batch1"></script>
-<script src="js/chat-pilot.js?v=20261209-batch1"></script>
-<script src="js/app.js?v=20261211-round5"></script>
+<script src="js/chat-pilot.js?v=20261215-chat-lang"></script>
+<script src="js/app.js?v=20261215-generate-gate"></script>
 <script src="js/pwa-install.js?v=20261209-batch1"></script>
 <script src="js/chat-layout.js?v=20261126-kbd"></script>
 </body>

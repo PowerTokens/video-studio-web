@@ -304,6 +304,8 @@ VSI18n.register('ko', {
   preset_sample_label: "예시 미리보기",
   preset_sample_note: "예시일 뿐입니다. 내 영상은 「영상 생성」을 누르세요.",
   example_any_model: "아무 모델",
+  preset_play: "예시 동영상 재생",
+  gen_signin_close: "닫기",
   preset_mute: "음소거",
   preset_unmute: "소리 켜기",
   header_login_short: "로그인",

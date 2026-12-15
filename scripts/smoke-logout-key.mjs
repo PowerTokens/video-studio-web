@@ -41,15 +41,24 @@ for (const fallback of [false, true]) for (const manual of ['none', 'before', 'a
     const start = app.indexOf('  async function submitGen() {');
     const end = app.indexOf('\n  function ', start + 1);
     let prompted = false;
+    const nodes = new Map();
+    const node = id => {
+      if (!nodes.has(id)) nodes.set(id, {hidden: false, open: false, textContent: '',
+        setAttribute() {}, showModal() { this.open = true; prompted = true; }});
+      return nodes.get(id);
+    };
     c.A = api; c.genBusy = false; c.clearAiPlanReview = () => {};
-    c.$ = () => ({}); c.show = () => {};
-    c.promptForKeyOrLogin = () => { prompted = true; };
-    // Signed out with no key: the inline sign-in gate under Generate takes over.
+    c.$ = node; c.show = (el, on) => { el.hidden = !on; }; c.t = key => key;
+    // Signed out with no key: Generate opens the sign-in dialog and shows the inline gate.
     c.O = c.VSOauth; c.rememberIntendedGenerate = () => {}; c.pulseGate = () => {};
-    c.renderSigninGate = (on) => { if (on) prompted = true; };
-    const gateFns = ['isLoginKey', 'genGate'].map(name => { const a = app.indexOf('  function ' + name + '('); return app.slice(a, app.indexOf('\n  }\n', a) + 4); }).join('\n');
-    vm.runInContext(gateFns + app.slice(start, end) + '\nsubmitGen();', c);
+    const gateFns = ['isLoginKey', 'hadSignedIn', 'genGate', 'renderSigninGate', 'openSigninDialog'].map(name => { const a = app.indexOf('  function ' + name + '('); assert.ok(a >= 0, name); return app.slice(a, app.indexOf('\n  }\n', a) + 4); }).join('\n');
+    await vm.runInContext(gateFns + app.slice(start, end) + '\nsubmitGen();', c);
     assert.ok(prompted);
+    assert.equal(node('gen-signin-dialog').open, true);
+    assert.equal(node('gen-signin-dialog-body').textContent, 'gen_signin_body');
+    assert.equal(node('gen-signin').hidden, false);
+    assert.equal(node('gen-insufficient').hidden, true);
+    assert.equal(submits, 1);
   }
   if (api.getKey()) await api.api('POST','/v1/videos',api.getKey(),{});
   assert.equal(submits, manual === 'none' ? 1 : 2);

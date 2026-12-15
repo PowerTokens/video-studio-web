@@ -6,12 +6,12 @@
   'use strict';
   var STRINGS = {};
   var META = {
-    zh: { name: '中文', htmlLang: 'zh-CN', match: ['zh'], script: 'lang/zh.js?v=20261211-happywan' },
-    en: { name: 'English', htmlLang: 'en', match: ['en'], script: 'lang/en.js?v=20261211-happywan' },
-    es: { name: 'Español', htmlLang: 'es', match: ['es'], script: 'lang/es.js?v=20261211-happywan' },
-    pt: { name: 'Português', htmlLang: 'pt', match: ['pt'], script: 'lang/pt.js?v=20261211-happywan' },
-    ja: { name: '日本語', htmlLang: 'ja', match: ['ja'], script: 'lang/ja.js?v=20261211-happywan' },
-    ko: { name: '한국어', htmlLang: 'ko', match: ['ko'], script: 'lang/ko.js?v=20261211-happywan' }
+    zh: { name: '中文', htmlLang: 'zh-CN', match: ['zh'], script: 'lang/zh.js?v=20261215-generate-gate' },
+    en: { name: 'English', htmlLang: 'en', match: ['en'], script: 'lang/en.js?v=20261215-generate-gate' },
+    es: { name: 'Español', htmlLang: 'es', match: ['es'], script: 'lang/es.js?v=20261215-generate-gate' },
+    pt: { name: 'Português', htmlLang: 'pt', match: ['pt'], script: 'lang/pt.js?v=20261215-generate-gate' },
+    ja: { name: '日本語', htmlLang: 'ja', match: ['ja'], script: 'lang/ja.js?v=20261215-generate-gate' },
+    ko: { name: '한국어', htmlLang: 'ko', match: ['ko'], script: 'lang/ko.js?v=20261215-generate-gate' }
   };
   var ORDER = Object.keys(META);
   var pending = {};

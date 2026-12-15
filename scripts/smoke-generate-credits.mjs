@@ -4,7 +4,7 @@ import vm from 'node:vm';
 const src = readFileSync('js/app.js','utf8');
 function fn(name) { const start=src.indexOf('  function '+name+'('); assert(start>=0); let end=src.indexOf('\n  function ',start+10); return src.slice(start,end<0?undefined:end).split('\n  /**')[0]; }
 const nodes = new Map();
-const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',hidden:false,disabled:false,textContent:'',classList:{contains:()=>false},setAttribute(){}});return nodes.get(id);};
+const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',hidden:false,disabled:false,textContent:'',classList:{contains:()=>false},setAttribute(){},showModal(){this.open=true;}});return nodes.get(id);};
 let have=1, events=0, saved=null;
 const ctx=vm.createContext({$:node,genBusy:false,A:{getKey:()=>'fake-key',store:{get:(k,d)=>d}},O:{isLoggedIn:()=>true},renderStatus(){},renderHeaderPill(){},oauthCredits:()=>have,show:(n,on)=>n.hidden=!on,t:(k,...a)=>k+' '+a.join(' '),localeNum:String,suggestedPackage:5,gen:{prompt:'x'.repeat(10000)},savedGenForm:null,allowDefaultPreset:true,previewPresetId:'shopping',aiPlanSource:false,window:{VSAnalytics:{notifyPromptEdited(){},notifyExampleClick(){events++;}}},saveGen(){saved=JSON.parse(JSON.stringify(ctx.gen));},setExampleActive(){ctx.active=false;},clearAiPlanReview(){},fitGenPrompt(){}});
 vm.runInContext(fn('isLoginKey')+fn('hadSignedIn')+fn('genGate')+fn('renderSigninGate')+fn('syncGenerateAvailability'),ctx);
@@ -27,7 +27,7 @@ const chatSrc=readFileSync('js/chat-pilot.js','utf8');
 function chatFn(name){let a=chatSrc.indexOf('  function '+name+'('),b=chatSrc.indexOf('\n  function ',a+10);return chatSrc.slice(a,b);}
 const disk={};let shown=[],plans=[];
 const chat=vm.createContext({window:{VSApi:{store:{set:(k,v)=>disk['vsw.'+k]=JSON.stringify(v),get:(k,d)=>disk['vsw.'+k]?JSON.parse(disk['vsw.'+k]):d}}},planningInterview:false,planningDraft:'',planningInterviewCompleted:false,messages:[{role:'user',content:'cat'},{role:'assistant',content:JSON.stringify({assistant_message:'ready',ready:true,plan:{prompt:'cat'}})}],lastPlan:{prompt:'cat'},$:()=>({innerHTML:''}),appendBubble:(r,t)=>shown.push([r,t]),parseAssistantPayload:JSON.parse,renderPlanCard:p=>plans.push(p)});
-vm.runInContext(chatFn('persistConversation')+chatFn('restoreConversation'),chat);
+vm.runInContext(chatFn('persistConversation')+chatFn('refreshInterviewOpener')+chatFn('restoreConversation'),chat);
 chat.persistConversation();chat.messages=[];chat.lastPlan=null;assert.equal(chat.restoreConversation(),true);assert.equal(shown.length,2);assert.equal(plans[0].prompt,'cat');assert.doesNotMatch(JSON.stringify(disk),/access_token|api_key/);
 chat.messages=Array.from({length:200},()=>({role:'user',content:'x'.repeat(20000)}));chat.persistConversation();assert(JSON.stringify(disk).length<300000);
 console.log('chat storage reload with plan cards and bounded content passed');
@@ -58,8 +58,8 @@ const submitSource=src.slice(src.indexOf('  async function submitGen() {'),src.i
 let refreshed=0, remembered=0, videoPosts=0;
 const disk2={oauth_token:{expires_at:1}};
 const pre=vm.createContext({pulseGate(){},genBusy:false,clearAiPlanReview(){},$:node,show:(n,on)=>n.hidden=!on,A:{submit:async()=>{videoPosts++;throw Error('Unexpected POST /v1/videos');},getKey:()=> 'fake-key',store:{get:(k,d)=>disk2[k]??d}},O:{refreshProfile:async()=>{refreshed++;}},oauthCredits:()=>null,renderCredits(){},rememberIntendedGenerate(){remembered++;},t:k=>k});
-vm.runInContext(fn('isLoginKey')+fn('hadSignedIn')+fn('genGate')+fn('renderSigninGate')+fn('needsOauthCredits')+submitSource,pre);
-await pre.submitGen();assert.equal(refreshed,1);assert.equal(remembered,1);assert.equal(node('gen-signin').hidden,false);assert.equal(node('gen-insufficient').hidden,true);assert.equal(node('gen-error').hidden,true);assert.equal(videoPosts,0);
+vm.runInContext(fn('isLoginKey')+fn('hadSignedIn')+fn('genGate')+fn('renderSigninGate')+fn('openSigninDialog')+fn('needsOauthCredits')+submitSource,pre);
+await pre.submitGen();assert.equal(refreshed,1);assert.equal(remembered,1);assert.equal(node('gen-signin').hidden,false);assert.equal(node('gen-signin-dialog').open,true);assert.equal(node('gen-insufficient').hidden,true);assert.equal(node('gen-error').hidden,true);assert.equal(videoPosts,0);
 const html=readFileSync('index.html','utf8');
 assert.match(html, /id="gen-signin" class="gen-insufficient gen-gate" hidden role="status"><strong data-i18n="gen_signin_title"[\s\S]*?<p id="gen-signin-body" data-i18n="gen_signin_body"><\/p><button type="button" id="gen-signin-button" class="btn btn-accent" data-i18n="oauth_login"/);
 // The gates and the estimate sit with the Generate button (same sticky block on phones and desktop).

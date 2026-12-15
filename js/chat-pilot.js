@@ -1628,6 +1628,21 @@
     }
   }
 
+  /** Before the first user turn, the interview consists only of these local prompts.
+   * Rebuild from state so legacy histories need no locale markers or loaded source pack.
+   * The draft is display-only; it is already supplied separately in the system prompt.
+   */
+  function refreshInterviewOpener() {
+    if (!planningInterview || messages.some(function (m) { return m.role === 'user'; })) return false;
+    var thread = $('chat-thread');
+    if (thread) thread.innerHTML = '';
+    if (planningDraft) appendBubble('assistant', t('chat_interview_draft') + '\n\n' + planningDraft);
+    var question = t(planningDraft ? 'chat_interview_refine' : 'chat_interview_start');
+    appendBubble('assistant', question);
+    messages = [{ role: 'assistant', content: question }];
+    return true;
+  }
+
   function refreshUi() {
     applyChrome();
     renderGate();
@@ -1636,6 +1651,7 @@
     // on setLang; these copies do not, so a Chinese boot stays Chinese after a switch.
     relocalizeMarked($('chat-thread'));
     relocalizeExampleMessages();
+    if (refreshInterviewOpener()) persistConversation();
 
   }
 
@@ -1702,6 +1718,10 @@
     planningInterview = !!state.planningInterview;
     planningDraft = String(state.planningDraft || '');
     planningInterviewCompleted = !!state.planningInterviewCompleted;
+    if (refreshInterviewOpener()) {
+      persistConversation();
+      return true;
+    }
     var thread = $('chat-thread'); if (thread) thread.innerHTML = '';
     messages.forEach(function (m) {
       var parsed = m.role === 'assistant' ? parseAssistantPayload(m.content) : null;

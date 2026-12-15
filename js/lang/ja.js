@@ -304,6 +304,8 @@ VSI18n.register('ja', {
   preset_sample_label: "見本",
   preset_sample_note: "見本です。自分の一本は「動画を生成」を押してください。",
   example_any_model: "どのモデルでも",
+  preset_play: "サンプル動画を再生",
+  gen_signin_close: "閉じる",
   preset_mute: "消音",
   preset_unmute: "音声をオン",
   header_login_short: "ログイン",

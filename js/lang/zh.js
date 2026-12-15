@@ -311,6 +311,8 @@ VSI18n.register('zh', {
   preset_sample_label: "示例效果",
   preset_sample_note: "仅供参考 — 点「生成视频」可出你自己的片子。",
   example_any_model: "任意模型",
+  preset_play: "播放示例视频",
+  gen_signin_close: "关闭",
   preset_mute: "静音",
   preset_unmute: "取消静音",
   header_login_short: "登录",

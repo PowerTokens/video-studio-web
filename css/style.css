@@ -1718,3 +1718,30 @@ body.on-chat-tab .toast { top: calc(12px + env(safe-area-inset-top, 0px)); botto
 .model-brand .model-choice { margin-bottom: 6px; }
 .selected-more-model { margin-top: 8px; }
 @media(max-width:600px) { .common-models { grid-template-columns: 1fr; gap: 6px; } .common-models .model-choice { display:flex; align-items:center; justify-content:space-between; gap:10px; } .common-models .model-choice-meta { margin:0; text-align:right; } .more-models-panel { grid-template-columns:1fr; } }
+
+/* Modal lives in the browser top layer, above the phone's fixed generate bar. */
+dialog.gen-signin-dialog {
+  box-sizing: border-box; width: min(420px, calc(100vw - 32px));
+  padding: 32px 24px 24px; border: 1px solid var(--line); border-radius: 18px;
+  background: var(--white); color: var(--ink);
+  max-height: calc(100dvh - 32px); overflow: auto;
+}
+.gen-signin-dialog::backdrop { background: #05070dc4; }
+.gen-signin-dialog h2 { margin: 0 28px 16px 0; font-size: 22px; }
+.gen-signin-dialog p { margin: 0 0 24px; line-height: 1.7; color: var(--muted); }
+.gen-signin-dialog .btn { width: 100%; min-height: 48px; }
+.gen-signin-dialog-close {
+  position: absolute; right: 8px; top: 8px; width: 44px; height: 44px;
+  border: 0; background: transparent; color: inherit; font-size: 26px; cursor: pointer;
+}
+.preset-play {
+  position: relative; display: block; width: fit-content; max-width: 100%;
+  margin: 0 auto; padding: 0; border: 0; border-radius: 10px;
+  background: transparent; cursor: pointer;
+}
+.preset-play-icon {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: grid; place-items: center; width: 52px; height: 52px; padding-left: 3px;
+  box-sizing: border-box; border: 1px solid #ffffff80; border-radius: 50%;
+  background: #161513cf; color: #f1cf84; font-size: 24px; pointer-events: none;
+}

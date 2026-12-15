@@ -224,6 +224,7 @@
     document.documentElement.lang = meta.htmlLang || lang;
     document.title = t('page_title');
     document.querySelectorAll('[data-i18n]').forEach(function (n) { n.textContent = t(n.getAttribute('data-i18n')); });
+    $('gen-signin-dialog-close').setAttribute('aria-label', t('gen_signin_close'));
     document.querySelectorAll('[data-i18n-ph]').forEach(function (n) { n.placeholder = t(n.getAttribute('data-i18n-ph')); });
     document.querySelectorAll('[data-href]').forEach(function (n) {
       var key = n.getAttribute('data-href');
@@ -1300,6 +1301,18 @@
     }
   }
 
+  function openSigninDialog() {
+    rememberIntendedGenerate();
+    show($('gen-insufficient'), false);
+    renderSigninGate(true);
+    var body = $('gen-signin-dialog-body');
+    var keyName = hadSignedIn() ? 'gen_signin_expired_body' : 'gen_signin_body';
+    body.setAttribute('data-i18n', keyName);
+    body.textContent = t(keyName);
+    var dialog = $('gen-signin-dialog');
+    if (!dialog.open) dialog.showModal();
+  }
+
   function pulseGate(node) {
     if (!node || node.hidden) return;
     try { node.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* ignore */ }
@@ -1596,12 +1609,19 @@
     poster.width = id === 'locker' ? 1280 : 720;
     poster.height = id === 'locker' ? 720 : 1280;
     poster.alt = t('gen_example_' + id + '_label');
-    wrap.appendChild(poster);
+    var play = el('button', 'preset-play');
+    play.type = 'button';
+    play.setAttribute('aria-label', t('preset_play'));
+    play.appendChild(poster);
+    var icon = el('span', 'preset-play-icon', '▶');
+    icon.setAttribute('aria-hidden', 'true');
+    play.appendChild(icon);
+    play.addEventListener('click', function () { playPresetOriginal(id); });
+    wrap.appendChild(play);
     box.appendChild(wrap);
   }
 
-  // Only this user-initiated path loads the original. Completion delegates to
-  // the unchanged generation preflight, which owns all account/credit decisions.
+  // Example playback is independent of generation and account/credit preflight.
   function playPresetOriginal(id) {
     var box = $('gen-preset-preview');
     var wrap = box.querySelector('.preset-sample');
@@ -1624,18 +1644,13 @@
     video.addEventListener('volumechange', syncMute);
     var playback = { video: video, id: id };
     presetPlayback = playback;
-    video.addEventListener('ended', function () {
-      if (presetPlayback !== playback) return;
-      presetPlayback = null;
-      if (previewPresetId === id && gen.prompt === examplePrompt(id)) submitGen();
-    }, { once: true });
     video.addEventListener('error', function () {
       if (presetPlayback !== playback) return;
       stopPresetPlayback();
       box.dataset.preset = '';
       showPresetPreview(box, id);
     }, { once: true });
-    poster.replaceWith(video);
+    poster.closest('.preset-play').replaceWith(video);
     var oldMute = wrap.querySelector('.preset-mute');
     if (oldMute) oldMute.remove();
     wrap.appendChild(mute);
@@ -1651,11 +1666,6 @@
   }
 
   function handleGenerateClick() {
-    if (presetPlayback || genBusy) return;
-    if (previewPresetId && gen.prompt === examplePrompt(previewPresetId)) {
-      playPresetOriginal(previewPresetId);
-      return;
-    }
     submitGen();
   }
   window.addEventListener('resize', positionPresetPreview);
@@ -1784,6 +1794,13 @@
     });
     syncStopVisibility();
     $('gen-signin-button').addEventListener('click', function () { startOauthLogin('generate'); });
+    $('gen-signin-dialog-button').addEventListener('click', function () { startOauthLogin('generate'); });
+    $('gen-signin-dialog-close').addEventListener('click', function () { $('gen-signin-dialog').close(); });
+    $('gen-signin-dialog').addEventListener('click', function (event) {
+      if (event.target !== this) return;
+      var rect = this.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) this.close();
+    });
     var insuff = $('gen-insufficient');
     if (insuff && $('gen-insufficient-topup')) {
       $('gen-insufficient-topup').addEventListener('click', function (e) {
@@ -1883,13 +1900,10 @@
     show(errBox, false);
     var key = A.getKey();
     if (genGate(null) === 'signin') {
-      rememberIntendedGenerate();
-      show($('gen-insufficient'), false);
-      renderSigninGate(true);
-      pulseGate($('gen-signin'));
+      openSigninDialog();
       return;
     }
-    if (!key) { promptForKeyOrLogin(errBox); return; }
+    if (!key) { openSigninDialog(); return; }
     if (needsOauthCredits() && oauthCredits() === null) {
       genBusy = true;
       try {
@@ -1897,13 +1911,10 @@
       } catch (_) { /* A failed profile refresh requires explicit sign-in. */ }
       genBusy = false;
       key = A.getKey();
-      if (!key) { promptForKeyOrLogin(errBox); return; }
+      if (!key) { openSigninDialog(); return; }
       renderCredits();
       if (oauthCredits() === null) {
-        rememberIntendedGenerate();
-        show($('gen-insufficient'), false);
-        renderSigninGate(true);
-        pulseGate($('gen-signin'));
+        openSigninDialog();
         return;
       }
     }
