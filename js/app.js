@@ -311,6 +311,7 @@
       } catch (eLang) { /* ignore */ }
     }
     applyStatic();
+    if (window.VSPayment && window.VSPayment.refreshPrompt) window.VSPayment.refreshPrompt();
     if (window.VSChatPilot && window.VSChatPilot.refreshUi) {
       try { window.VSChatPilot.refreshUi(); } catch (eRefresh) { /* ignore */ }
     }

@@ -16,7 +16,7 @@ function app(saved = {}) {
     window:{open:()=>({location:{replace(){}},close(){}})},
     VSOauth:{isLoggedIn:()=>true,getAccessToken:()=> 'synthetic-token',getProfile:()=>({sub:'synthetic-owner',credits:10}),refreshProfile:async()=>{throw Error('offline');}},
     VSPaymentCopy:{en:Array.from({length:17},(_,i)=>String(i))},
-    VSAnalytics:Object.fromEntries(['success','cancelled','start','checkout_opened','dialog_closed'].map(e=>['notify_payment_'+e,p=>events.push({event:e,props:p})]))
+    VSAnalytics:Object.fromEntries(['success','cancelled','start','checkout_opened','dialog_closed','status_check'].map(e=>['notify_payment_'+e,p=>events.push({event:e,props:p})]))
   });
   let status=0;
   c.VSAnalytics.flush=()=>{assert.ok(Object.keys(storage).some(k=>k.startsWith('vs-payment.pending.')));events.push({event:'flush'});};
@@ -46,7 +46,7 @@ const multi=app();await multi.start();const first=Object.values(multi.storage).m
 const second={...first,order:'ORDER_TEST_2'};multi.storage['vs-payment.pending.ORDER_TEST_2']=JSON.stringify(second);
 multi.c.fetch=async(_url,opts)=>({ok:true,status:200,json:async()=>({code:200,data:{status:JSON.parse(opts.body).order_no==='ORDER_TEST_1'?1:0}})});
 await multi.tick();assert.equal(multi.events.filter(e=>e.event==='success').length,1);assert.ok(multi.storage['vs-payment.pending.ORDER_TEST_2']);
-const replay=app({...multi.storage,'vs-payment.pending.ORDER_TEST_1':JSON.stringify(first)});replay.handlers.pageshow();await replay.settle();assert.equal(replay.events.length,0);
+const replay=app({...multi.storage,'vs-payment.pending.ORDER_TEST_1':JSON.stringify(first)});replay.handlers.pageshow();await replay.settle();assert.equal(replay.events.filter(e=>e.event==='success'||e.event==='cancelled').length,0);
 console.log('Payment recovery: terminal statuses, credit fallback, 48h TTL, reload, multiple orders, re-login, flush ordering and dedupe passed.');
 for (const status of [1,2]) {
   const a=app(), delivered=[];
@@ -112,4 +112,35 @@ console.log('Both terminal events passed analytics consent, sanitize, dedupe, qu
   x.nodes.find(n=>n.className==='payment-again').onclick();
   assert.equal(succ.hidden,true,'continue top-up returns to packages');
   console.log('Success view: pending text, balance after refresh, and continue-top-up return passed.');
+}
+
+// Diagnostics are bounded per order/page, including while credentials are unavailable.
+{
+  const x=app(); await x.start();
+  x.c.VSOauth.isLoggedIn=()=>false; x.c.VSOauth.getAccessToken=()=>'';
+  x.c.VSOauth.tokenState=()=> 'expired';
+  for(let i=0;i<8;i++){x.c.VSPayment.resume();await x.settle();}
+  const skipped=x.events.filter(e=>e.event==='status_check'&&e.props.result==='skipped');
+  assert.equal(skipped.length,1);assert.equal(skipped[0].props.skip_reason,'token_expired');
+  x.c.VSOauth.isLoggedIn=()=>true;x.c.VSOauth.getAccessToken=()=> 'fresh-synthetic';x.status=1;
+  for(let i=0;i<4;i++){x.c.VSPayment.resume();await x.settle();}
+  assert.equal(x.events.filter(e=>e.event==='success').length,1);
+  assert.equal(x.events.filter(e=>e.event==='status_check'&&e.props.result==='paid').length,1);
+  assert.equal(x.events.at(-3).props.result,'paid','final diagnostic immediately precedes success and flush');
+  const y=app();await y.start();y.c.fetch=async()=>{throw Error('offline secret');};
+  for(let i=0;i<8;i++){y.c.VSPayment.resume();await y.settle();}
+  const errors=y.events.filter(e=>e.event==='status_check'&&e.props.result==='error');
+  assert.equal(errors.length,1);assert.equal(errors[0].props.error_code,'NETWORK');
+  for(const e of [...x.events,...y.events].filter(e=>e.event==='status_check')){
+    assert.ok(Object.keys(e.props).every(k=>['package_id','channel','result','skip_reason','error_code','attempt_bucket','order_age_bucket'].includes(k)));
+    assert.doesNotMatch(JSON.stringify(e.props),/ORDER_TEST|synthetic|offline secret|order_no|amount|credits|access_token|email/);
+  }
+  for(const [state,reason] of [['none','signed_out'],['valid','owner_mismatch']]){
+    const z=app();await z.start();z.c.VSOauth.tokenState=()=>state;
+    if(state==='none') {z.c.VSOauth.isLoggedIn=()=>false;z.c.VSOauth.getAccessToken=()=>'';}
+    else z.c.VSOauth.getProfile=()=>({sub:'different-owner',credits:10});
+    for(let i=0;i<4;i++){z.c.VSPayment.resume();await z.settle();}
+    assert.equal(z.events.filter(e=>e.event==='status_check'&&e.props.skip_reason===reason).length,1);
+  }
+  console.log('Status diagnostics: expired/signed-out/mismatched owner, recovery final ordering, network errors, bounds and private-field exclusion passed.');
 }

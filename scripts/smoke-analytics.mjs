@@ -1072,3 +1072,21 @@ for (const event of ["payment_reconfirm_shown","prompt_clear"]) assert.ok(!("rea
   } finally {fs.rmSync(dir,{recursive:true,force:true});}
   console.log('Generated config defaults and overrides passed (synthetic key only).');
 }
+
+// Status checks accept exact enums, with conditional error/skip properties.
+{
+  const enums={result:['paid','pending','failed','other','error','skipped'],skip_reason:['signed_out','token_expired','owner_mismatch'],attempt_bucket:['1','2-5','6-20','21+'],order_age_bucket:['lt5m','5-30m','30m-2h','2-24h','24-48h']};
+  for(const [key,values] of Object.entries(enums)) {
+    for(const value of values) assert.equal(A.sanitize('payment_status_check',{result:'skipped',[key]:value})[key],value);
+    for(const bad of ['private-value',1,null,{},true]) assert.equal(A.sanitize('payment_status_check',{result:'skipped',[key]:bad})[key],undefined);
+    assert.equal(A.sanitize('payment_success',{[key]:values[0]})[key],undefined);
+  }
+  for(const result of enums.result){
+    const p=A.sanitize('payment_status_check',{result,error_code:'NETWORK',skip_reason:'token_expired',order_no:'private',amount:5,credits:5000,token:'private',email:'private@example.com'});
+    assert.equal(p.error_code,result==='error'?'NETWORK':undefined);
+    assert.equal(p.skip_reason,result==='skipped'?'token_expired':undefined);
+    for(const key of ['order_no','amount','credits','token','email']) assert.equal(p[key],undefined);
+  }
+  assert.equal(A.sanitize('payment_status_check',{result:'error',error_code:'private'}).error_code,undefined);
+  console.log('Payment status enum and conditional privacy checks passed.');
+}

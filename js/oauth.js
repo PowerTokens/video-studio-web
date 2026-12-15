@@ -134,6 +134,13 @@
     return p && typeof p === 'object' ? p : null;
   }
 
+  // Session state only: callers never need to inspect credentials.
+  function tokenState() {
+    var s = store(), t = s && s.get(TOKEN_KEY, null);
+    if (!t || typeof t !== 'object' || !t.access_token) return 'none';
+    return t.expires_at && Date.now() > t.expires_at ? 'expired' : 'valid';
+  }
+
   function getAccessToken() {
     var s = store();
     if (!s) return '';
@@ -536,6 +543,7 @@
     getProfile: getProfile,
     refreshProfile: refreshProfile,
     getAccessToken: getAccessToken,
+    tokenState: tokenState,
     clearSession: clearSession,
     isLoggedIn: isLoggedIn,
     consumeReturnHash: consumeReturnHash,

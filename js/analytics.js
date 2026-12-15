@@ -40,7 +40,7 @@
     logout: true,
     billing_click: true,
     payment_package_select: true, payment_channel_select: true, payment_dialog_closed: true, payment_cancelled: true,
-    payment_start: true, payment_checkout_opened: true, payment_failed: true, payment_success: true,
+    payment_status_check: true, payment_start: true, payment_checkout_opened: true, payment_failed: true, payment_success: true,
     desktop_download_click: true,
     surface_open: true,
     key_verified: true,
@@ -50,7 +50,7 @@
 
   var ALLOWED_PROPS = {
     initial_surface: true, prev_session_id: true, prev_duration_ms: true, prev_active_ms: true, sample_rate: true,
-    reason: true,
+    result: true, skip_reason: true, attempt_bucket: true, order_age_bucket: true, reason: true,
     example_id: true, return_reason: true, device_class: true, os: true, browser: true, text_len_bucket: true, from_example: true, prompt_edited: true, prompt_matches_example: true, is_repeat: true, after_success: true, is_pwa: true, is_in_app_browser: true, quota_spent: true, quota_estimate: true,
     platform: true, app_version: true, session_id: true, install_id: true,
     surface: true, model: true, duration_ms: true, error_code: true, auth_reason: true,
@@ -209,6 +209,10 @@
       if (!Object.prototype.hasOwnProperty.call(src, key)) continue;
       if (FORBIDDEN[key] || !ALLOWED_PROPS[key]) continue;
       value = src[key];
+      var statusEnums = {result:['paid','pending','failed','other','error','skipped'], skip_reason:['signed_out','token_expired','owner_mismatch'], attempt_bucket:['1','2-5','6-20','21+'], order_age_bucket:['lt5m','5-30m','30m-2h','2-24h','24-48h']};
+      if (Object.prototype.hasOwnProperty.call(statusEnums, key) &&
+          (event !== 'payment_status_check' || !statusEnums[key].includes(value) || (key === 'skip_reason' && src.result !== 'skipped'))) continue;
+      if (event === 'payment_status_check' && key === 'error_code' && (src.result !== 'error' || !Object.prototype.hasOwnProperty.call(SAFE_ERROR, value))) continue;
       if ((key === 'initial_surface' || key.indexOf('prev_') === 0) && event !== 'app_open') continue;
       if (key === 'reason' && !((event === 'payment_reconfirm_shown' && ['resume', 'signin'].includes(value)) || (event === 'prompt_clear' && (value === 'button' || (src.surface === 'generate' && value === 'example_deselect'))))) continue;
       if (key === 'auth_reason' && (event !== 'login_failed' || !['state_mismatch', 'missing_verifier', 'missing_code', 'token_exchange_failed', 'userinfo_failed', 'invalid_grant', 'invalid_request', 'unauthorized_client', 'pkce_unsupported', 'access_denied', 'network', 'timeout', 'unavailable'].includes(value))) continue;
@@ -1082,6 +1086,7 @@
     notify_payment_start: function (props) { return track('payment_start', props); },
     notify_payment_checkout_opened: function (props) { return track('payment_checkout_opened', props); },
     notify_payment_failed: function (props) { return track('payment_failed', props); },
+    notify_payment_status_check: function (props) { return track('payment_status_check', props); },
     notify_payment_success: function (props) { return track('payment_success', props); },
     notifyDesktopDownloadClick: notifyDesktopDownloadClick,
     notifySurfaceOpen: notifySurfaceOpen,

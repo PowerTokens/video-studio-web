@@ -59,6 +59,50 @@
   }
   var pendingPrefix = 'vs-payment.pending.', donePrefix = 'vs-payment.done.';
   var retention = 48 * 60 * 60 * 1000, orders = Object.create(null);
+  var observations = Object.create(null), attempts = Object.create(null);
+  var recoveryOptions = {}, recoveryPrompt;
+  function statusCheck(pending, result, details) {
+    // Local order references stay in memory/storage; only enum buckets leave this module.
+    var seen = observations[pending.order] || (observations[pending.order] = Object.create(null));
+    var observation = result + ':' + ((details || {}).skip_reason || '');
+    if (seen[observation]) return;
+    seen[observation] = true;
+    var n = attempts[pending.order] || 1, age = Date.now() - pending.created_at;
+    notify('status_check', pending, Object.assign({result:result,
+      attempt_bucket:n === 1 ? '1' : n <= 5 ? '2-5' : n <= 20 ? '6-20' : '21+',
+      order_age_bucket:age < 300000 ? 'lt5m' : age < 1800000 ? '5-30m' : age < 7200000 ? '30m-2h' : age < 86400000 ? '2-24h' : '24-48h'
+    }, details || {}));
+  }
+  function sessionState() {
+    var O = root.VSOauth;
+    return O && O.tokenState ? O.tokenState() : O && O.getAccessToken() ? 'valid' : 'none';
+  }
+  function syncRecoveryPrompt() {
+    var doc = root.document;
+    if (!doc || !doc.querySelector || !doc.body) return;
+    var state = sessionState();
+    var needed = state !== 'valid' && Object.keys(orders).some(function (id) {
+      return state === 'expired' || orders[id].owner === ownerId();
+    });
+    if (!needed) { if (recoveryPrompt) recoveryPrompt.hidden = true; return; }
+    if (!recoveryPrompt) {
+      recoveryPrompt = doc.createElement('aside');
+      recoveryPrompt.className = 'payment-recovery';
+      recoveryPrompt.setAttribute('role', 'status');
+      var text = doc.createElement('span'), button = doc.createElement('button');
+      button.type = 'button'; button.className = 'payment-recovery-signin';
+      button.onclick = function () { if (recoveryOptions.login) recoveryOptions.login(); };
+      recoveryPrompt.appendChild(text); recoveryPrompt.appendChild(button);
+      var header = doc.querySelector('.app-header');
+      if (header) header.insertAdjacentElement('afterend', recoveryPrompt);
+      else doc.body.appendChild(recoveryPrompt);
+    }
+    var lang = (doc.documentElement.lang || recoveryOptions.lang || 'en').split('-')[0];
+    var copies = root.VSPaymentCopy || {}, copy = copies[lang] || copies.en || [];
+    recoveryPrompt.children[0].textContent = copy[32] || 'Sign in to confirm your payment';
+    recoveryPrompt.children[1].textContent = copy[33] || 'Sign in';
+    recoveryPrompt.hidden = false;
+  }
   function ownerId() {
     var profile = root.VSOauth && root.VSOauth.getProfile() || {};
     return profile.sub || profile.user_id || '';
@@ -145,20 +189,30 @@
     clearTimeout(timer);
     restore();
     var O = root.VSOauth;
-    if (!O || !O.isLoggedIn() || !O.getAccessToken()) return;
+    syncRecoveryPrompt();
+    if (!O || !O.isLoggedIn() || !O.getAccessToken()) {
+      Object.keys(orders).forEach(function (id) {
+        statusCheck(orders[id], 'skipped', {skip_reason:sessionState() === 'expired' ? 'token_expired' : 'signed_out'});
+      });
+      if (Object.keys(orders).length) timer = setTimeout(check, 4000);
+      return;
+    }
     busy = true;
     try {
       var list = Object.keys(orders).map(function (id) { return orders[id]; });
       for (var pending of list) {
-        if (pending.owner !== ownerId()) continue;
+        attempts[pending.order] = (attempts[pending.order] || 0) + 1;
+        if (pending.owner !== ownerId()) { statusCheck(pending, 'skipped', {skip_reason:'owner_mismatch'}); continue; }
         var token = O.getAccessToken();
         if (!O.isLoggedIn() || !token) break;
-        var status;
+        var status, checkFailed = false;
         try {
           var response = await post('/finance/get-order-info', {order_no:pending.order}, token);
           var value = (response.body.data || response.body).status;
           if ([0, 1, 2, '0', '1', '2'].includes(value)) status = Number(value);
         } catch (error) {
+          checkFailed = true;
+          statusCheck(pending, 'error', {error_code:error.paymentDiagnostics && error.paymentDiagnostics.error_code || 'UNKNOWN'});
           if (error.paymentDiagnostics && error.paymentDiagnostics.error_code === 'AUTH') continue;
         }
         if (!O.isLoggedIn() || O.getAccessToken() !== token || ownerId() !== pending.owner) continue;
@@ -179,6 +233,7 @@
             localStorage.setItem(key(donePrefix, pending.order), String(pending.created_at + retention));
           } catch (_) {}
           if (!completed) {
+            statusCheck(pending, outcome === 'success' ? 'paid' : 'failed');
             notify(outcome, pending);
             try { if (root.VSAnalytics && root.VSAnalytics.flush) root.VSAnalytics.flush(); } catch (_) {}
           }
@@ -186,13 +241,14 @@
           try { localStorage.removeItem(key(pendingPrefix, pending.order)); } catch (_) {}
           active = null;
           update(outcome);
-        }
+        } else if (!checkFailed) { statusCheck(pending, status === 0 ? 'pending' : 'other'); }
       }
     } catch (_) { /* Recovery remains available after transient failures. */ }
     finally {
       busy = false;
       restore();
       update();
+      syncRecoveryPrompt();
       if (active) timer = setTimeout(check, 4000);
     }
   }
@@ -225,6 +281,7 @@
     } catch (_) { clearIntent(); return null; }
   }
   function resumeIntent(options) {
+    recoveryOptions = options || {};
     resume();
     var intent = readIntent();
     if (!intent || !root.VSOauth || !root.VSOauth.isLoggedIn()) return;
@@ -459,5 +516,5 @@
     syncWaiting();
     if (active) check();
   }
-  root.VSPayment = {show:show, resumeIntent:resumeIntent, resume:resume, payload:payload, validRedirect:validRedirect};
+  root.VSPayment = {show:show, resumeIntent:resumeIntent, resume:resume, refreshPrompt:syncRecoveryPrompt, payload:payload, validRedirect:validRedirect};
 })(globalThis);

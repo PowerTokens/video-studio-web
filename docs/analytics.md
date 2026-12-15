@@ -285,3 +285,23 @@ surface enum; previous session identifiers share the 80-character limit.
 Automatic Generate preset filling emits no click. Chat chip behavior is unchanged.
 
 Pages deployment runs `node scripts/prepare-analytics-config.mjs --format committed --out js/analytics-config.js` before copying the site to `_site/`. The generator reads `VS_POSTHOG_PROJECT_KEY` and `VS_POSTHOG_HOST` from repository secrets; the sampling default is written as true by code, not read from an environment variable. Local generated config also defaults to true and preserves an existing false override.
+
+### Web payment status checks
+
+`payment_status_check` diagnoses recovery of locally pending orders. `result` is
+`paid | pending | failed | other | error | skipped`. Only `error` accepts an
+`error_code` from the existing safe buckets (for example `AUTH`, `NETWORK`,
+`VALIDATION`, `UNKNOWN`); only `skipped` accepts `skip_reason` of
+`signed_out | token_expired | owner_mismatch`. Exact enum strings only:
+`attempt_bucket=1 | 2-5 | 6-20 | 21+` (checks this page) and
+`order_age_bucket=lt5m | 5-30m | 30m-2h | 2-24h | 24-48h`.
+Existing safe `package_id` and `channel` context is retained. No order number,
+amount, credits, credentials, email, server text or other PII is sent.
+
+Each distinct non-final result/skip reason is emitted once per order per page
+session (errors share one observation regardless of error bucket). Final
+`paid`/`failed` is emitted immediately before the once-only
+`payment_success`/`payment_cancelled`, behind the existing persistent done key.
+Analytics remains fail-open. An expired session with pending orders, or a
+missing session with orders owned by the stored profile, shows a slim localized
+sign-in prompt; the billing login flow resumes checks after OAuth return.
