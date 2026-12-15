@@ -1,7 +1,5 @@
 /**
- * Plan-card credit tip: free glm-4.7-flash must not surface a video estimateCost
- * shortfall. Paid text fallbacks may still show that soft note. Generate keeps
- * its own gate (syncGenerateAvailability / submitGen) — asserted from source.
+ * Deepseek local plan cards never show video credit shortfalls; Generate keeps its gate.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -155,12 +153,11 @@ const sandbox = loadChatPilot(doc);
 const pilot = sandbox.VSChatPilot;
 const events = [];
 
-assert.equal(pilot.textModelIsFree('glm-4.7-flash'), true);
-assert.equal(pilot.planCardShowsVideoCreditSoft('glm-4.7-flash'), false);
-assert.equal(pilot.textModelIsFree('glm-4.5-air'), false);
+assert.equal(pilot.FLASH_MODEL, 'deepseek-flash');
 assert.equal(pilot.textModelIsFree('deepseek-flash'), false);
-assert.equal(pilot.planCardShowsVideoCreditSoft('deepseek-flash'), true);
-assert.equal(pilot.planCardShowsVideoCreditSoft('glm-4.5-air'), true);
+assert.equal(pilot.planCardShowsVideoCreditSoft('deepseek-flash'), true); // legacy helper; inline cards suppress tips independently
+assert.equal(pilot.textModelIsFree('unknown-chat-model'), false);
+assert.equal(pilot.planCardShowsVideoCreditSoft('unknown-chat-model'), true);
 
 pilot.init({
   t(key) {
@@ -201,25 +198,25 @@ function render(textModel) {
   return seen;
 }
 
-const freeEvents = render('glm-4.7-flash');
-const freeText = textsOf(mount);
-assert.equal(mount.querySelector('[data-soft-credits]'), null, 'free flash plan card has no soft credit node');
-assert.equal(freeText.includes('chat_credits_soft'), false);
-assert.equal(freeText.includes('credits_insufficient'), false);
-assert.equal(freeText.includes('积分不足'), false);
-assert.equal(freeText.includes('chat_plan_credits|500'), false, 'inline prompt does not need a separate estimate panel');
-assert.equal(freeEvents.includes('credits_insufficient_soft'), false);
+const chatEvents = render('deepseek-flash');
+const chatText = textsOf(mount);
+assert.equal(mount.querySelector('[data-soft-credits]'), null, 'deepseek plan card has no soft credit node');
+assert.equal(chatText.includes('chat_credits_soft'), false);
+assert.equal(chatText.includes('credits_insufficient'), false);
+assert.equal(chatText.includes('积分不足'), false);
+assert.equal(chatText.includes('chat_plan_credits|500'), false, 'inline prompt does not need a separate estimate panel');
+assert.equal(chatEvents.includes('credits_insufficient_soft'), false);
 
 const copy = findButton(mount, 'chat_copy_prompt');
 assert.ok(copy, 'copy button rendered');
 copy.click();
 await Promise.resolve();
 await Promise.resolve();
-assert.equal(mount.querySelector('[data-soft-credits]'), null, 'copy on free flash still does not reveal a credit warning');
+assert.equal(mount.querySelector('[data-soft-credits]'), null, 'copy on deepseek still does not reveal a credit warning');
 assert.equal(textsOf(mount).includes('chat_credits_soft'), false);
 
-render('deepseek-flash');
-assert.equal(mount.querySelector('[data-soft-credits]'), null, 'inline plans omit optional video credit notes');
+render();
+assert.equal(mount.querySelector('[data-soft-credits]'), null, 'default-model inline plans omit optional video credit notes');
 
 // Enough balance: nobody gets an insufficient tip, including paid text.
 pilot.init({
@@ -229,9 +226,9 @@ pilot.init({
   toast() {},
   copyText() { return Promise.resolve(); }
 });
-render('glm-4.7-flash');
+render('deepseek-flash');
 assert.equal(mount.querySelector('[data-soft-credits]'), null);
-render('glm-4.5-air');
+render();
 assert.equal(mount.querySelector('[data-soft-credits]'), null);
 
 // Unknown balance: do not invent a shortfall on the plan card.
@@ -276,13 +273,13 @@ sandbox.__testChat.runFlash();
 await new Promise(resolve => setTimeout(resolve, 850));
 assert.ok(textsOf(mount).includes(quotaCopy));
 assert.doesNotMatch(textsOf(mount), /HTTP 402|insufficient_user_quota|pre-consume|FAKE_FIXTURE_ONLY|could not connect just now|没连上/);
-// 402: top-up CTA; Retry and Expand stay (they use the free chat model); Classic Generate is a video step
+// 402: top-up CTA; Retry and Expand stay (they use deepseek-flash); Classic Generate is a video step
 // and gives way to Add credits when the balance is known to be short.
 assert.ok(findButton(byId['chat-plan-mount'], 'topup_btn'), 'topup_btn offered on quota failure');
 for (const label of ['chat_retry', 'chat_use_draft']) {
   assert.ok(findButton(byId['chat-plan-mount'], label), label + ' stays available on quota failure');
 }
-for (const model of ['glm-4.5-air', 'deepseek-flash']) {
+for (const model of [pilot.FLASH_MODEL]) {
   mount.innerHTML = '';
   sandbox.__testChat.showError('HTTP 402 · insufficient_user_quota: FAKE_FIXTURE_ONLY', {http: 402, model});
   assert.ok(textsOf(mount).includes(quotaCopy), 'paid-model 402 uses plain quota copy');
@@ -296,5 +293,5 @@ mount.innerHTML = '';
 sandbox.VSApi.api = () => Promise.reject(new Error('HTTP 402 preconsume FAKE_FIXTURE_ONLY'));
 sandbox.__testChat.runFlash();
 await new Promise(resolve => setTimeout(resolve, 850));
-assert.ok(textsOf(mount).includes(quotaCopy), 'rejected free request retains its model');
+assert.ok(textsOf(mount).includes(quotaCopy), 'rejected deepseek request retains its model');
 console.log('forced billing thread acceptance ok');

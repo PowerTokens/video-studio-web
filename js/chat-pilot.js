@@ -1,8 +1,8 @@
 /**
  * Chat-to-video pilot (MVP): cheap chat models plan a clip; sunk-cost UX = chat until happy, then Copy.
- * Prefer glm-4.7-flash; on repeated upstream 429/1305 fall back to glm-4.5-air / deepseek-flash.
+ * Use deepseek-flash only, with short retries for transient upstream failures.
  * Chat completions stream (SSE) into the assistant bubble, then parse the full text into the plan card.
- * Credits never gate the plan card. A free text model (glm-4.7-flash, price 0) must not
+ * Credits never gate a chat turn or local plan card. Do not
  * show a video estimateCost “credits insufficient” soft tip; that warning belongs
  * on Generate, when the user actually renders. Toggle ?pilot=chat / ?pilot=off.
  * Classic Generate stays secondary.
@@ -10,15 +10,11 @@
 (function (root) {
   'use strict';
 
-  // Prefer flash first; keep short allowlist of cheap chat models that support /v1/chat/completions.
-  var FLASH_MODELS = ['glm-4.7-flash', 'glm-4.5-air', 'deepseek-flash'];
+  // One chat model for every balance state; no cross-model fallback.
+  var FLASH_MODELS = ['deepseek-flash'];
   var FLASH_MODEL = FLASH_MODELS[0];
-  // PowerTokens list price, USD per 1M input tokens. 0 = this chat turn is free.
-  // Paid fallbacks (glm-4.5-air, deepseek-flash) are omitted on purpose: only a
-  // known price of 0 suppresses the video-estimate soft credit warning.
-  var TEXT_MODEL_INPUT_USD_PER_MTOK = {
-    'glm-4.7-flash': 0
-  };
+  // No chat model is assumed free. Local plan cards omit video credit warnings independently.
+  var TEXT_MODEL_INPUT_USD_PER_MTOK = {};
   var STORE_FLAG = 'vsw.pilot.chat';
   var EXAMPLE_IDS = ['shopping', 'canyon', 'seal', 'locker'];
   var CHEAP_DEFAULT = {
@@ -35,8 +31,6 @@
   var busy = false;  var currentChatId = '';
 
   var sessionStarted = false;
-  // Set by a user-clicked Retry after a "busy" reply: one short retry on the free model only.
-  var freeOnlyTurn = false;
   var PENDING_EXAMPLE_KEY = 'vsw.chat.pendingExample';
 
   function store() {
@@ -280,12 +274,7 @@
     return textModelInputUsd(modelId) === 0;
   }
 
-  /**
-   * The plan card may mention a later video charge only as a soft note.
-   * Free chat (price 0) must not turn wan/other video estimateCost into
-   * “积分不足 / credits insufficient” — that comparison runs on Generate.
-   * Paid text models are unchanged (no paid-text note is removed).
-   */
+  /** Legacy pricing helper; inline local plan cards omit video credit tips independently. */
   function planCardShowsVideoCreditSoft(textModelId) {
     return !textModelIsFree(textModelId);
   }
@@ -470,8 +459,7 @@
       max_tokens: 2048,
       messages: [{ role: 'system', content: systemPrompt() }].concat(apiMessages)
     };
-    // glm-4.7-flash defaults thinking=on upstream; that often returns empty content
-    // or 429/1305 under load. Pilot only needs plain JSON text.
+    // Legacy GLM body support disables thinking; the current default needs no override.
     if (wantsThinkingDisabled(model)) body.thinking = { type: 'disabled' };
     return body;
   }
@@ -572,18 +560,16 @@
   }
 
   /**
-   * Retry transient 429/1305 / empty / network with short backoff, then fall through the
-   * cheap-model allowlist (glm-4.7-flash first). Keep silent waits short so streaming feels snappy.
+   * Retry transient 429/1305 / empty / network with short backoff on deepseek-flash only.
+   * Keep silent waits short so streaming feels snappy.
    */
   function chatCompletions(apiMessages, opts) {
-    // Low or unknown balance, or a Retry after a free-model busy reply: free model only.
-    var freeOnly = !!freeOnlyTurn || !paidFallbackAllowed();
-    freeOnlyTurn = false;
-    var models = freeOnly ? [FLASH_MODEL] : FLASH_MODELS.slice();
+    // Balance never changes the model, including user-clicked retries after busy.
+    var models = FLASH_MODELS.slice();
     var modelIndex = 0;
     var attemptOnModel = 0;
     var maxAttemptsPerModel = 2;
-    // Short backoff: capacity errors should flip models quickly; stream already paints progress.
+    // Short backoff: capacity errors should surface quickly; stream already paints progress.
     var delays = [0, 700];
 
     function next() {
@@ -597,7 +583,7 @@
       var run = wait ? sleep(wait).then(function () { return chatCompletionsOnce(apiMessages, model, onceOpts); })
         : chatCompletionsOnce(apiMessages, model, onceOpts);
       return run.catch(function (err) {
-        // Preserve the model of the failing attempt, including paid fallbacks.
+        // Preserve the model of the failing attempt, including transient failures.
         return { ok: false, kind: 'THROW', model: model,
           http: err && (err.status || err.http), detail: String(err && err.message || err) };
       }).then(function (res) {
@@ -632,8 +618,7 @@
           return next();
         }
         // Capacity / busy only; network drops and empty replies keep the generic copy.
-        if (freeOnly && retryable && res.kind !== 'NETWORK' && res.kind !== 'EMPTY') res.busyFree = true;
-        if (freeOnly) res.freeOnly = true;
+        if (retryable && res.kind !== 'NETWORK' && res.kind !== 'EMPTY') res.busyFree = true;
         return res;
       });
     }
@@ -928,24 +913,13 @@
   }
 
   /**
-   * Chat runs on the free model (glm-4.7-flash, price 0), so credits never gate a chat turn.
+   * Chat uses deepseek-flash for all balances; the server handles credit refusals.
    * Only a missing sign-in does: 'signin' or null.
    */
   function chatGate() {
     if (!deps) return null;
     if (deps.isLoggedIn && !deps.isLoggedIn()) return 'signin';
     return null;
-  }
-
-  /**
-   * Paid fallback chat models are used only when the balance is known and covers the cheapest
-   * video. Low or unknown balance: stay on the free model (one short retry) and say it is busy.
-   */
-  function paidFallbackAllowed() {
-    var credits = deps && deps.getCredits ? deps.getCredits() : null;
-    if (typeof credits !== 'number') return false;
-    var floor = estimateCredits(CHEAP_DEFAULT);
-    return typeof floor === 'number' && credits >= floor;
   }
 
   /** Inline banner above the composer, shown before the user types while signed out. */
@@ -1325,10 +1299,7 @@
     restoredFailedText = null;
   }
 
-  /**
-   * err.busyFree: the free chat model stayed busy and paid fallbacks were skipped.
-   * err.quotaFree: the server refused for credits although only the free model was tried.
-   */
+  /** busyFree is the legacy UI flag for exhausted single-model capacity retries. */
   function showError(detail, opts) {
     opts = opts || {};
     var busyCap = isBusyCapacityDetail(detail, opts.http);
@@ -1367,8 +1338,7 @@
     retry.addEventListener('click', function () {
       track('chat_flash_retry_click', { busy: !!busyCap });
       if (busy) return;
-      // A busy reply on the free model: the retry stays on the free model, one attempt.
-      freeOnlyTurn = !!opts.busyFree;
+      // User-clicked retries use deepseek-flash and the same short retry policy.
       clearRestoredText();
       notifyChatAnalyticsSubmit(FLASH_MODEL);
       runFlash();
@@ -1440,7 +1410,7 @@
           streamed: !!res.streamed
         });
         notifyChatAnalyticsFinish(false, res.kind || 'UNKNOWN', res.model || FLASH_MODEL);
-        showError(res.detail || res.kind, { http: res.http, kind: res.kind, model: res.model, busyFree: !!res.busyFree, freeOnly: !!res.freeOnly });
+        showError(res.detail || res.kind, { http: res.http, kind: res.kind, model: res.model, busyFree: !!res.busyFree });
         return;
       }
       var parsed = demoteReadyIfNeeded(parseAssistantPayload(res.content), lastUserText());

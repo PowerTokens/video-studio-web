@@ -137,8 +137,17 @@ pilot.init({
 const api = pilot._test;
 assert.ok(api && api.expandDraftPrompt && api.systemPrompt);
 
-assert.equal(pilot.FLASH_MODEL, 'glm-4.7-flash');
-assert.match(pilotSrc, /FLASH_MODELS = \['glm-4\.7-flash'/);
+assert.equal(pilot.FLASH_MODEL, 'deepseek-flash');
+assert.match(pilotSrc, /FLASH_MODELS = \['deepseek-flash'\]/);
+assert.doesNotMatch(pilotSrc, /glm-4\.7-flash|glm-4\.5-air/);
+for (const lang of ['zh', 'en', 'es', 'ja', 'ko', 'pt']) {
+  const source = fs.readFileSync('js/lang/' + lang + '.js', 'utf8');
+  for (const key of ['chat_free_busy', 'chat_flash_busy']) {
+    const copy = new RegExp(key + ': \"([^\"]+)\"').exec(source);
+    assert.ok(copy, lang + ': ' + key + ' exists');
+    assert.doesNotMatch(copy[1], /免费|free|gratuito|gratis|grátis|無料|무료/i);
+  }
+}
 assert.match(pilotSrc, /thinking = \{ type: 'disabled' \}/);
 assert.match(pilotSrc, /revealSoftCredits/);
 assert.doesNotMatch(pilotSrc, /cheapTierLeadIn/);
@@ -165,9 +174,11 @@ for (const code of ['zh', 'en', 'es', 'pt', 'ja', 'ko']) {
     assertShot(I.t(code, 'example_' + id + '_prompt'), code, code + '/' + id);
   }
   assertShot(I.t(code, 'chat_example_locker_prompt'), code, code + '/locker-chat');
+  // Generate now uses the landing-page shower prompt; chat retains its corridor prompt.
   const locker = I.t(code, 'example_locker_prompt');
-  assert.match(locker, /Who's in the bet/);
-  assert.doesNotMatch(locker, /approximately 16|1080/);
+  assert.equal(locker, I.t('en', 'example_locker_prompt'));
+  assert.match(locker, /Cinematic 16:9[\s\S]*I’m showering/);
+  assert.match(I.t(code, 'chat_example_locker_prompt'), /Who's in the bet/);
   for (const id of ['shopping', 'canyon', 'seal', 'locker']) {
     const blurb = I.t(code, 'chat_example_' + id + '_blurb');
     assert.ok(blurb.length >= 40 && blurb.length < 280, code + ' ' + id + ' blurb length ' + blurb.length);

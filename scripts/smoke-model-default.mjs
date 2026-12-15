@@ -10,7 +10,7 @@ assert.equal(M.MODEL_ORDER[0],mini);
 assert.equal(M.listModels()[0].id,mini);
 const src=readFileSync('js/app.js','utf8');
 const init=src.slice(src.indexOf('  var savedGenForm ='),src.indexOf("  var genNotice ="));
-for(const saved of [null,{}, {model:''},{model:'wan3.0-video'},{model:'kling-v3'}]) {
+for(const saved of [null,{}, {model:''},{model:'wan3.0-video'},{model:'kling-v3'},{model:'happywan'},{model:'happywan-prime'}]) {
  const c=vm.createContext({M,isBuiltInPresetPrompt:()=>false,A:{store:{get:(key,d)=>key==='gen_form'?saved:d,remove(){}}}});
  vm.runInContext(init,c);
  assert.equal(c.gen.model,saved?.model||mini);

@@ -54,7 +54,7 @@ assert.ok(!html.includes('PowerTokensVideoStudio-macOS-arm64.app.zip'), 'zip sho
 assert.ok(!html.includes('dl_mac_zip'), 'zip i18n key should be gone from the page');
 assert.ok(!/Download \.dmg|下载 \.dmg/.test(html), 'Mac links must not use “Download .dmg” wording');
 assert.ok(html.includes('Beta'));
-assert.ok(/<html lang="en">/.test(html), 'HTML default language must be English');
+assert.ok(/<html lang="en"(?:\s[^>]*)?>/.test(html), 'HTML default language must be English');
 assert.ok(!/<html lang="zh-Hans">/.test(html), 'HTML must not be hardcoded Chinese');
 assert.ok(!/English: this is an unsigned Beta/.test(html), 'always-on English Gatekeeper footnote should be gone');
 assert.ok(

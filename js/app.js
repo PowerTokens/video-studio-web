@@ -7,9 +7,9 @@
   var O = window.VSOauth;
 
   var lang = 'en';
-  var EXAMPLE_IDS = ['shopping', 'canyon', 'seal', 'locker'];
+  var EXAMPLE_IDS = ['locker', 'canyon', 'seal', 'shopping'];
   // djb2 hashes of every preset prompt that has shipped (all languages, all versions).
-  var PRESET_PROMPT_HASHES = '00291be4,062e2828,072e2838,0a8180b4,0acea94d,0d4d2ff8,0fe8463e,1565594a,169efa67,1de24fc4,1e11b97a,2295e7f1,283baabd,2ff2f583,34c4c4dc,367d87cb,3804e9ee,3a52279f,3bde9095,3bed7714,3c6c2e1d,3e3546ff,46baf412,46f99725,49e161f1,4c5e7654,622e44e7,64f12f40,6af01b07,6b2a39b1,6bc4acc7,6c695f4b,72b0a76e,755f1f09,7c4b6307,8222b5c4,874f58c8,88aa0f03,8d11fee6,94ad1940,9a7ad3ab,ade6204c,b5211d2c,b858b817,babf1e2c,bd8badc6,bf2ae1b5,ca12ff3b,ded4ed7b,e21900ca,eeb77d85';
+  var PRESET_PROMPT_HASHES = 'e04c94aa,00291be4,062e2828,072e2838,0a8180b4,0acea94d,0d4d2ff8,0fe8463e,1565594a,169efa67,1de24fc4,1e11b97a,2295e7f1,283baabd,2ff2f583,34c4c4dc,367d87cb,3804e9ee,3a52279f,3bde9095,3bed7714,3c6c2e1d,3e3546ff,46baf412,46f99725,49e161f1,4c5e7654,622e44e7,64f12f40,6af01b07,6b2a39b1,6bc4acc7,6c695f4b,72b0a76e,755f1f09,7c4b6307,8222b5c4,874f58c8,88aa0f03,8d11fee6,94ad1940,9a7ad3ab,ade6204c,b5211d2c,b858b817,babf1e2c,bd8badc6,bf2ae1b5,ca12ff3b,ded4ed7b,e21900ca,eeb77d85';
   function promptHash(s) {
     var h = 5381;
     s = String(s || '').trim();
@@ -36,10 +36,10 @@
   };
   /** Small local motion previews with matching static posters. */
   var EXAMPLE_PREVIEW = {
-    shopping: 'assets/presets/product.mp4',
-    canyon: 'assets/presets/cinematic.mp4',
-    seal: 'assets/presets/fantasy.mp4',
-    locker: 'assets/presets/drama.mp4'
+    shopping: 'assets/presets/shopping-original.mp4',
+    canyon: 'assets/presets/canyon-original.mp4',
+    seal: 'assets/presets/seal-original.mp4',
+    locker: 'assets/presets/shower-wan3.mp4'
   };
   /** Settings to apply with each Generate preset. Default first card stays beginner-cheap (~5s · 720p). */
   var EXAMPLE_SPECS = {
@@ -50,6 +50,7 @@
   };
   /** Active Generate-tab preset id for the independent example surface. */
   var previewPresetId = null;
+  var presetPlayback = null;
 
   function $(id) { return document.getElementById(id); }
   function t() { return I.t.apply(null, [lang].concat(Array.prototype.slice.call(arguments))); }
@@ -66,7 +67,7 @@
 
 
   // White + teal custom selects (replace OS cement-gray dropdown chrome).
-  var CSELECT_IDS = ['gen-model', 'gen-res', 'gen-ratio', 'manual-kind'];
+  var CSELECT_IDS = ['gen-res', 'gen-ratio', 'manual-kind'];
   var openCSelect = null;
 
   function closeCSelect() {
@@ -1075,11 +1076,11 @@
   var genImage = null; // {dataUrl, bytes}
   var openDetails = {};
 
-  function saveGen() { savedGenForm = gen; A.store.set('gen_form', gen); if (A.store.get('intended_generate', null)) rememberIntendedGenerate(); }
-  function rememberIntendedGenerate() { A.store.set('intended_generate', {at: Date.now(), form: gen}); }
+  function saveGen() { savedGenForm = Object.assign({}, gen); A.store.set('gen_form', savedGenForm); if (A.store.get('intended_generate', null)) rememberIntendedGenerate(); }
+  function rememberIntendedGenerate() { A.store.set('intended_generate', {at: Date.now(), form: Object.assign({}, gen)}); }
   var suggestedPackage = 5;
 
-  // Desktop layout: 模型 combobox, one-line summary + 详情 link, full description and links on demand.
+  // Shared model picker, summary and expandable details on every screen.
   function renderGenModels() {
     var sel = $('gen-model');
     sel.innerHTML = '';
@@ -1092,7 +1093,7 @@
       o.selected = m.id === gen.model;
       sel.appendChild(o);
     });
-    syncCSelect(sel);
+    renderModelPicker();
     var m = M.getModel(gen.model);
     $('gen-model-desc').textContent = modelSummary(m);
     var full = $('gen-model-full');
@@ -1105,6 +1106,50 @@
     full.appendChild(a1); full.appendChild(a2);
     show(full, !!openDetails.on);
     renderModelDetailsBtn();
+  }
+
+  var moreModelsOpen = false;
+  function renderModelPicker() {
+    var host = $('model-picker');
+    host.innerHTML = '';
+    var common = [M.DEFAULT_MODEL_ID, 'wan3.0-video', 'happywan'];
+    function choice(id, parent) {
+      var m = M.getModel(id);
+      var b = el('button', 'model-choice' + (gen.model === id ? ' is-selected' : ''));
+      b.type = 'button'; b.dataset.model = id;
+      b.setAttribute('aria-pressed', gen.model === id ? 'true' : 'false');
+      var title = el('strong', '', M.label(m, modelLang()));
+      var pct = M.discountPercent(m);
+      if (pct) title.appendChild(el('span', 'discount-badge', t('discount_badge', pct)));
+      b.appendChild(title);
+      var rt = M.rangeText(m);
+      b.appendChild(el('span', 'model-choice-meta', t('model_limits', rt.seconds, rt.resolutions)));
+      b.addEventListener('click', function () { selectGenModel(id); host.querySelector('[data-model="' + id + '"]').focus(); });
+      parent.appendChild(b);
+    }
+    host.appendChild(el('p', 'model-group-label', t('models_common')));
+    var row = el('div', 'common-models');
+    common.forEach(function (id) { choice(id, row); }); host.appendChild(row);
+    if (common.indexOf(gen.model) < 0) {
+      var selected = el('div', 'selected-more-model'); choice(gen.model, selected); host.appendChild(selected);
+    }
+    var toggle = el('button', 'btn more-models-toggle', t(moreModelsOpen ? 'models_less' : 'models_more'));
+    toggle.id = 'more-models-toggle'; toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', String(moreModelsOpen)); toggle.setAttribute('aria-controls', 'more-models-panel');
+    toggle.addEventListener('click', function () { moreModelsOpen = !moreModelsOpen; renderModelPicker(); $('more-models-toggle').focus(); });
+    host.appendChild(toggle);
+    var panel = el('div', 'more-models-panel'); panel.id = 'more-models-panel'; panel.hidden = !moreModelsOpen;
+    var groups = [
+      ['Seedance', ['dreamina-seedance-2-0-fast-260128', 'dreamina-seedance-2-0-260128', 'dreamina-seedance-2-5-260628']],
+      ['Wan / HappyWan', ['wan3.0-video-prime', 'happywan-prime']],
+      ['MiniMax / Hailuo', ['MiniMax-H3', 'MiniMax-Hailuo-2.3']],
+      ['Vidu', ['viduq4-preview']], ['Kling', ['kling-v3']]
+    ];
+    groups.forEach(function (group) {
+      var section = el('section', 'model-brand'); section.appendChild(el('h4', 'model-group-label', group[0]));
+      group[1].forEach(function (id) { choice(id, section); }); panel.appendChild(section);
+    });
+    host.appendChild(panel);
   }
 
   function renderModelDetailsBtn() {
@@ -1336,6 +1381,7 @@
 
   /** Prompt filled into Generate on click. Prefer the per-language shot prompt. */
   function examplePrompt(id) {
+    if (id === 'locker') return t('example_locker_prompt');
     var alt = 'chat_example_' + id + '_prompt';
     var localized = t(alt);
     if (localized && localized !== alt) return localized;
@@ -1348,12 +1394,26 @@
     if (!box) return;
     box.innerHTML = '';
     EXAMPLE_IDS.forEach(function (id) {
-      var label = t('example_' + id + '_label');
+      var label = t('gen_example_' + id + '_label');
       var blurb = t('example_' + id + '_blurb');
       var b = el('button', 'example-chip example-preset');
       b.type = 'button';
       var family = EXAMPLE_FAMILIES[id];
-      b.appendChild(el('span', 'chip-title', label));
+      var title = el('span', 'chip-title');
+      // Explicit phrase boundaries prevent CJK words from splitting on phones.
+      // Joining these parts preserves the approved label in every locale.
+      var phrases = {
+        zh: { locker: ['撞见他', '在洗澡'], canyon: ['峡谷里', '造后院'], seal: ['海豹来', '抢婚礼'], shopping: ['金毛推车', '逛超市'] },
+        ja: { locker: ['シャワー中に', 'ばったり'], canyon: ['峡谷に', '裏庭を造る'], seal: ['アザラシが', '結婚式に', '乱入'], shopping: ['子犬の', 'スーパー散歩'] }
+      };
+      var parts = phrases[lang] && phrases[lang][id];
+      if (parts && parts.join('') === label) {
+        parts.forEach(function (part, i) {
+          if (i) title.appendChild(document.createElement('wbr'));
+          title.appendChild(el('span', 'chip-word', part));
+        });
+      } else title.textContent = label;
+      b.appendChild(title);
       if (blurb && blurb.indexOf('example_') !== 0) {
         b.appendChild(el('span', 'preset-blurb', blurb));
       }
@@ -1501,43 +1561,102 @@
   function clearGenPrompt(reason) {
     allowDefaultPreset = false;
     $('gen-prompt').value = ''; gen.prompt = ''; saveGen();
+    if (typeof stopPresetPlayback === 'function') stopPresetPlayback();
     previewPresetId = null; setExampleActive('gen', null);
     $('gen-preset-preview').hidden = true;
+    if ($('gen-preset-preview').dataset) $('gen-preset-preview').dataset.preset = '';
     clearAiPlanReview(); aiPlanSource = false; fitGenPrompt($('gen-prompt'));
     try { if (window.VSAnalytics) window.VSAnalytics.track('prompt_clear', {surface: 'generate', reason: reason === 'example_deselect' ? reason : 'button'}); } catch (_) {}
+  }
+
+  function presetPoster(id) {
+    return 'assets/presets/' + (id === 'locker' ? 'shower' : id) + '-poster.webp' + (id === 'locker' ? '?v=42b3d95f' : '');
+  }
+
+  function stopPresetPlayback() {
+    if (!presetPlayback) return;
+    var playback = presetPlayback;
+    presetPlayback = null;
+    playback.video.pause();
+    playback.video.removeAttribute('src');
+    playback.video.load();
   }
 
   function showPresetPreview(box, id) {
     positionPresetPreview();
     box.hidden = false;
-    if (box.dataset.preset === id) {
-      box.querySelector('.preset-sample-label').textContent = t('preset_sample_label');
-      box.querySelector('.preset-sample-note').textContent = t('preset_sample_note');
-      box.querySelector('video').setAttribute('aria-label', t('preset_sample_label'));
-      return;
-    }
+    if (box.dataset.preset === id && box.firstChild) return;
+    stopPresetPlayback();
     box.dataset.preset = id;
     box.innerHTML = '';
     var wrap = el('div', 'preset-sample');
     wrap.appendChild(el('p', 'preset-sample-label', t('preset_sample_label')));
-    var video = el('video', 'preset-sample-video');
-    video.width = id === 'locker' ? 480 : 320;
-    video.height = id === 'locker' ? 270 : 570;
-    video.poster = EXAMPLE_PREVIEW[id].replace('.mp4', '-poster.webp');
-    video.muted = true;
-    video.defaultMuted = true;
-    video.setAttribute('muted', '');
-    video.autoplay = true;
-    video.loop = true;
-    video.playsInline = true;
-    video.setAttribute('playsinline', '');
-    video.preload = 'auto';
-    video.setAttribute('aria-label', t('preset_sample_label'));
-    video.src = EXAMPLE_PREVIEW[id];
-    wrap.appendChild(video);
-    wrap.appendChild(el('p', 'preset-sample-note muted small', t('preset_sample_note')));
+    var poster = el('img', 'preset-sample-video');
+    poster.src = presetPoster(id);
+    poster.width = id === 'locker' ? 1280 : 720;
+    poster.height = id === 'locker' ? 720 : 1280;
+    poster.alt = t('gen_example_' + id + '_label');
+    wrap.appendChild(poster);
     box.appendChild(wrap);
-    video.play().catch(function () { /* Poster stays visible if autoplay is unavailable. */ });
+  }
+
+  // Only this user-initiated path loads the original. Completion delegates to
+  // the unchanged generation preflight, which owns all account/credit decisions.
+  function playPresetOriginal(id) {
+    var box = $('gen-preset-preview');
+    var wrap = box.querySelector('.preset-sample');
+    var poster = wrap.querySelector('.preset-sample-video');
+    var video = el('video', 'preset-sample-video');
+    video.poster = presetPoster(id);
+    video.playsInline = true;
+    video.controls = true;
+    video.loop = false;
+    video.preload = 'none';
+    video.setAttribute('aria-label', t('gen_example_' + id + '_label'));
+    var mute = el('button', 'btn btn-small preset-mute', '🔊');
+    mute.type = 'button';
+    function syncMute() {
+      mute.textContent = video.muted ? '🔇' : '🔊';
+      mute.setAttribute('aria-label', t(video.muted ? 'preset_unmute' : 'preset_mute'));
+      mute.title = mute.getAttribute('aria-label');
+    }
+    mute.addEventListener('click', function () { video.muted = !video.muted; syncMute(); });
+    video.addEventListener('volumechange', syncMute);
+    var playback = { video: video, id: id };
+    presetPlayback = playback;
+    video.addEventListener('ended', function () {
+      if (presetPlayback !== playback) return;
+      presetPlayback = null;
+      if (previewPresetId === id && gen.prompt === examplePrompt(id)) submitGen();
+    }, { once: true });
+    video.addEventListener('error', function () {
+      if (presetPlayback !== playback) return;
+      stopPresetPlayback();
+      box.dataset.preset = '';
+      showPresetPreview(box, id);
+    }, { once: true });
+    poster.replaceWith(video);
+    var oldMute = wrap.querySelector('.preset-mute');
+    if (oldMute) oldMute.remove();
+    wrap.appendChild(mute);
+    syncMute();
+    video.src = EXAMPLE_PREVIEW[id];
+    video.play().catch(function () {
+      if (presetPlayback !== playback) return;
+      video.muted = true;
+      syncMute();
+      video.play().catch(function () { /* Native play control remains available. */ });
+    });
+    scrollPreviewIntoView();
+  }
+
+  function handleGenerateClick() {
+    if (presetPlayback || genBusy) return;
+    if (previewPresetId && gen.prompt === examplePrompt(previewPresetId)) {
+      playPresetOriginal(previewPresetId);
+      return;
+    }
+    submitGen();
   }
   window.addEventListener('resize', positionPresetPreview);
 
@@ -1645,7 +1764,7 @@
     $('gen-prompt-clear').addEventListener('click', clearGenPrompt);
     prompt.value = gen.prompt;
     fitGenPrompt(prompt);
-    prompt.addEventListener('input', function () { if (window.VSAnalytics) window.VSAnalytics.notifyPromptEdited('generate'); gen.prompt = prompt.value; saveGen(); fitGenPrompt(prompt); });
+    prompt.addEventListener('input', function () { if (window.VSAnalytics) window.VSAnalytics.notifyPromptEdited('generate'); gen.prompt = prompt.value; saveGen(); fitGenPrompt(prompt); if (previewPresetId && gen.prompt !== examplePrompt(previewPresetId)) { stopPresetPlayback(); previewPresetId = null; setExampleActive('gen', null); $('gen-preset-preview').hidden = true; $('gen-preset-preview').dataset.preset = ''; } });
     $('gen-model').addEventListener('change', function (e) { selectGenModel(e.target.value); });
     $('gen-model-details').addEventListener('click', function () { openDetails.on = !openDetails.on; renderGenModels(); });
     $('gen-duration').addEventListener('input', function (e) {
@@ -1698,7 +1817,7 @@
       });
     });
     $('gen-ff-remove').addEventListener('click', clearImage);
-    $('gen-submit').addEventListener('click', submitGen);
+    $('gen-submit').addEventListener('click', handleGenerateClick);
   }
 
   function clearImage() {

@@ -52,6 +52,25 @@
   var SEEDANCE_RATIOS = ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', 'adaptive'];
 
   var MODELS = {
+    'happywan': spec({
+      id: 'happywan', display_name: 'HappyWan', display_name_zh: 'HappyWan', short_name: 'happywan',
+      description_en: 'Up to 45 seconds per generation. Text, image and reference to video with native audio.',
+      description_zh: '单次最长 45 秒，支持文生、图生与参考生视频，带原生音频。',
+      family: 'wan', durations: range(2, 45),
+      resolutions: ['480p', '720p', '1080p'], ratios: WAN_RATIOS,
+      list_price_usd_per_second: { '480p': 0.05, '720p': 0.10, '1080p': 0.20 },
+      _docs: 'ali/happywan-video-generation'
+    }),
+    'happywan-prime': spec({
+      id: 'happywan-prime', display_name: 'HappyWan-Prime', display_name_zh: 'HappyWan-Prime', short_name: 'happywan-prime',
+      description_en: 'Up to 45 seconds per generation. Text, image and reference to video with native audio.',
+      description_zh: '单次最长 45 秒，支持文生、图生与参考生视频，带原生音频。',
+      family: 'wan', durations: range(2, 45),
+      resolutions: ['480p', '720p', '1080p'], ratios: WAN_RATIOS,
+      list_price_usd_per_second: { '480p': 0.068, '720p': 0.14, '1080p': 0.28 },
+      _docs: 'ali/happywan-video-generation'
+    }),
+
     'wan3.0-video': spec({
       id: 'wan3.0-video',
       display_name: 'Wan 3.0',
@@ -220,6 +239,8 @@
   var MODEL_ORDER = [
     'dreamina-seedance-2-0-mini-260615',
     'wan3.0-video',
+    'happywan',
+    'happywan-prime',
     'wan3.0-video-prime',
     'dreamina-seedance-2-0-260128',
     'dreamina-seedance-2-0-fast-260128',

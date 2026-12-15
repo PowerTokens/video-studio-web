@@ -1,8 +1,6 @@
 /**
  * Chat gate (sign-in / credits) before Send. Derived from smoke-chat-credits.
- * Old header: Plan-card credit tip: free glm-4.7-flash must not surface a video estimateCost
- * shortfall. Paid text fallbacks may still show that soft note. Generate keeps
- * its own gate (syncGenerateAvailability / submitGen) — asserted from source.
+ * All balances use deepseek-flash only, including busy retries and quota refusals.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -175,7 +173,7 @@ assert.equal(apiCalls, 0);
 gateBtn.click();
 assert.equal(logins, 1, 'banner button starts sign-in');
 
-// 2. Signed in with a low balance: no credit banner, Send still chats (free model).
+// 2. Signed in with a low balance: no credit banner, Send still chats (single model).
 loggedIn = true; credits = 4;
 pilot.renderGate();
 assert.equal(gate.hidden, true, 'low credits never show a chat credit banner');
@@ -186,43 +184,49 @@ const t0 = Date.now();
 byId['chat-send'].click();
 await new Promise(r => setTimeout(r, 1600));
 const elapsed = Date.now() - t0;
-assert.ok(modelsCalled.length >= 1, 'low-credit signed-in Send reaches the free chat model');
-assert.ok(modelsCalled.every(m => m === 'glm-4.7-flash'), 'no paid fallback model when credits are low: ' + modelsCalled.join(','));
-assert.ok(modelsCalled.length <= 2, 'at most one short retry on the free model');
+assert.ok(modelsCalled.length >= 1, 'low-credit signed-in Send reaches the deepseek chat model');
+assert.ok(modelsCalled.every(m => m === 'deepseek-flash'), 'no paid fallback model when credits are low: ' + modelsCalled.join(','));
+assert.ok(modelsCalled.length <= 2, 'at most one short retry on the single model');
 assert.ok(elapsed < 2500, 'busy reply is fast');
 const thread = byId['chat-thread'], mount = byId['chat-plan-mount'];
-assert.ok(textsOf(thread).includes('chat_free_busy'), 'friendly free-model busy message');
+assert.ok(textsOf(thread).includes('chat_free_busy'), 'friendly single-model busy message');
 assert.ok(findButton(mount, 'chat_retry_short'), 'Retry button on busy');
 assert.ok(textsOf(thread).includes('A cat jumping onto a sofa'), 'sent message stays visible');
 assert.equal(input.value, 'A cat jumping onto a sofa', 'text goes back to the composer');
 const classicBusy = findButton(mount, 'chat_goto_classic');
 assert.ok(classicBusy && classicBusy.hidden, 'Classic Generate (video step) gives way when credits are short');
-console.log('low-credit chat: sent to free model only, models=' + modelsCalled.join(',') + ', elapsed<2.5s');
+console.log('low-credit chat: sent to single model only, models=' + modelsCalled.join(',') + ', elapsed<2.5s');
 
-// 3. Retry after busy stays on the free model and uses the same turn (no duplicate user bubble).
+// 3. Retry after busy stays on the single model and uses the same turn (no duplicate user bubble).
 modelsCalled = []; reply = { code: 200, body: {}, content: JSON.stringify({ assistant_message: 'Sure, a cat.', ready: false, plan: null }) };
 const rb = findButton(mount, 'chat_retry_short'); assert.ok(rb, 'Retry button present'); rb.click();
 await new Promise(r => setTimeout(r, 1500));
-assert.deepEqual(modelsCalled, ['glm-4.7-flash']);
+assert.deepEqual(modelsCalled, ['deepseek-flash']);
 assert.equal(input.value, '', 'restored text cleared once it is retried');
 assert.equal(textsOf(thread).split('A cat jumping onto a sofa').length - 1, 1, 'no duplicate user bubble');
 
-// 4. Known good balance: paid fallbacks are allowed again after the free model stays busy.
+// 4. Sufficient and unknown balances use the same model and retry policy.
 credits = 100000; modelsCalled = []; reply = { code: 429, body: { error: { message: 'overloaded FAKE' } } };
 input.value = 'A dog on the beach';
 byId['chat-send'].click();
 await new Promise(r => setTimeout(r, 2600));
-assert.ok(modelsCalled.some(m => m !== 'glm-4.7-flash'), 'paid fallback used when credits are known sufficient');
+assert.deepEqual(modelsCalled, ['deepseek-flash', 'deepseek-flash'], 'sufficient balance keeps the single-model retry policy');
+credits = null; modelsCalled = [];
+input.value = 'A fox in snow'; byId['chat-send'].click();
+await new Promise(r => setTimeout(r, 1600));
+assert.deepEqual(modelsCalled, ['deepseek-flash', 'deepseek-flash'], 'unknown balance keeps the single-model retry policy');
 
-// 5. A 402 from the server still shows Add credits.
+// 5. A low-balance 402 from the server still shows Add credits.
+credits = 4;
 modelsCalled = []; reply = { code: 402, body: { error: { code: 'insufficient_user_quota', message: 'FAKE' } } };
 input.value = 'A bird';
 byId['chat-send'].click();
 await new Promise(r => setTimeout(r, 1600));
+assert.deepEqual(modelsCalled, ['deepseek-flash'], 'quota does not retry or fall back');
 assert.ok(textsOf(thread).includes('err_quota'));
 assert.ok(findButton(mount, 'topup_btn'), 'top-up CTA on 402');
 assert.ok(findButton(mount, 'chat_retry'), 'Retry stays on 402');
-console.log('busy retry, paid-fallback eligibility and 402 top-up passed');
+console.log('busy retry, balance-independent routing and 402 top-up passed');
 
 // 4. Example tapped while signed out is shown after sign-in, without pasting its prompt into the composer.
 loggedIn = false; credits = null; input.value = '';
@@ -237,4 +241,4 @@ loggedIn = true; credits = 100000;
 pilot.init(deps);
 assert.equal(sandbox.sessionStorage.getItem('vsw.chat.pendingExample'), null, 'pending example consumed');
 assert.ok(textsOf(byId['chat-thread']).includes('example_' + chip.getAttribute('data-example') + '_label'), 'tapped example is posted after sign-in');
-console.log('smoke-chat-gate: signed-out banner, low-credit chat not blocked, free-only busy, pending example passed');
+console.log('smoke-chat-gate: signed-out banner, low-credit chat not blocked, single-model busy, pending example passed');

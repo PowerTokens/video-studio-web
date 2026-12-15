@@ -1,0 +1,351 @@
+/* Three complete, opt-in art directions. All layout/behavior hooks stay in the app. */
+html[data-ui="a"] {
+  color-scheme: dark;
+  --page:#101115; --white:#1a1c23; --ink:#f0eee9; --ink-2:#d5d5de; --muted:#a6a8b9;
+  --line:#343640; --accent:#c4b2f3; --accent-active:#d1c3f8; --accent-pressed:#b19ce8;
+  --accent-text:#cfbdfb; --accent-link:#cfbdfb; --pale:#2e2940; --hover:#272732; --pressed:#343047;
+  --btn-text:#e3dfed; --disabled-bg:#25252c; --disabled-text:#9b98a4;
+  --warn:#ebca8b; --warn-soft:#322b21; --bad:#ffaba5; --bad-soft:#382325;
+  --radius:18px; --action-ink:#1b142b; --studio-shadow:0 20px 60px #0003;
+  --studio-bg:radial-gradient(ellipse at 85% 4%,#7060a324,transparent 48%),radial-gradient(ellipse at 0 50%,#334a7020,transparent 50%);
+}
+html[data-ui="b"] {
+  --page:#f3efe8; --white:#fffcf7; --ink:#302b27; --ink-2:#53473e; --muted:#7b6a5c;
+  --line:#ddd3c5; --accent:#71533e; --accent-active:#5e412f; --accent-pressed:#483223;
+  --accent-text:#76513a; --accent-link:#76513a; --pale:#efe4d6; --hover:#f3eadf; --pressed:#e8d7c5;
+  --btn-text:#53473e; --radius:6px; --action-ink:#fff9ef; --studio-shadow:0 12px 40px #6850390a;
+  --studio-bg:radial-gradient(ellipse at 95% 0,#e3c8a354,transparent 50%);
+}
+html[data-ui="c"] {
+  color-scheme:dark;
+  --page:#171b1b; --white:#202626; --ink:#f3f1df; --ink-2:#d9ddcf; --muted:#aab6ab;
+  --line:#3d4943; --accent:#dbfa70; --accent-active:#e9ffab; --accent-pressed:#c0de58;
+  --accent-text:#dbfa70; --accent-link:#dbfa70; --pale:#303a27; --hover:#30392f; --pressed:#3c492e;
+  --btn-text:#e5ead8; --disabled-bg:#2a302b; --disabled-text:#a3ae99;
+  --warn:#efcd8b; --warn-soft:#342e22; --bad:#ffa89c; --bad-soft:#3d2927;
+  --radius:3px; --action-ink:#1c2511; --studio-shadow:none; --studio-bg:linear-gradient(115deg,#23342e30,transparent 65%);
+}
+html[data-ui] body { background-image:var(--studio-bg); background-attachment:fixed; }
+html[data-ui] .app-header { background:transparent; border-color:var(--line); padding-top:26px; padding-bottom:24px; }
+html[data-ui] .header-bar, html[data-ui] .tabs-inner { max-width:1280px; padding-left:28px; padding-right:28px; }
+html[data-ui] .brand img { width:38px; height:38px; border-radius:11px; }
+html[data-ui] .brand-name { font-size:18px; letter-spacing:-.04em; }
+html[data-ui] .subtitle { padding-left:48px; font-size:11px; letter-spacing:.06em; color:var(--muted); }
+html[data-ui] .header-toolbar { align-self:center; }
+/* Opaque sticky surface; match the fixed page gradient at the top of the page. */
+html[data-ui] .tabs { background:var(--page); background-image:var(--studio-bg); background-attachment:fixed; border-color:var(--line); }
+html[data-ui] .tabs-inner { gap:6px; }
+html[data-ui] .tabs button { padding:17px 24px; color:var(--muted); border-radius:0; letter-spacing:.03em; }
+html[data-ui] .tabs button.active { background:transparent; color:var(--ink); box-shadow:inset 0 -2px var(--accent); }
+html[data-ui] .tabs button:hover { background:var(--hover); color:var(--ink); }
+html[data-ui] .tabs button::before { font:10px ui-monospace,monospace; color:var(--muted); margin-right:10px; }
+html[data-ui] .tabs button:nth-child(1)::before {content:'01';}
+html[data-ui] .tabs button:nth-child(2)::before {content:'02';}
+html[data-ui] .tabs button:nth-child(3)::before {content:'03';}
+html[data-ui] .tabs button:nth-child(4)::before {content:'04';}
+html[data-ui] .page { max-width:1280px; width:100%; padding:32px 28px; }
+html[data-ui] .heading { margin-bottom:26px; }
+html[data-ui] .heading h1, html[data-ui] .chat-title { font-size:32px; letter-spacing:-.04em; font-weight:600; }
+html[data-ui] .heading p { margin-top:10px; max-width:760px; line-height:1.8; }
+html[data-ui] .card { border-color:var(--line); border-radius:var(--radius); padding:24px; box-shadow:var(--studio-shadow); background:var(--white); }
+html[data-ui] .card-title { font-size:15px; letter-spacing:.03em; margin-bottom:14px; }
+html[data-ui] input, html[data-ui] select, html[data-ui] textarea { color:var(--ink); background-color:var(--page); border-color:var(--line); accent-color:var(--accent); }
+html[data-ui] input::placeholder, html[data-ui] textarea::placeholder { color:var(--muted); opacity:1; }
+html[data-ui] input:focus, html[data-ui] select:focus, html[data-ui] textarea:focus { border-color:var(--accent); }
+html[data-ui] .btn, html[data-ui] .btn-credits, html[data-ui] .credits-chip, html[data-ui] .lang-switch select { border-color:var(--line); background:var(--white); color:var(--ink-2); border-radius:8px; }
+html[data-ui] .btn:hover, html[data-ui] .btn-credits:hover { background:var(--hover); border-color:var(--accent-text); color:var(--ink); }
+html[data-ui] .btn-accent, html[data-ui] .btn-accent:hover { background:var(--accent); color:var(--action-ink); border-color:var(--accent); font-weight:700; }
+html[data-ui] .key-status-pill, html[data-ui] .user-chip { background:var(--page); border-color:var(--line); color:var(--ink-2); }
+html[data-ui] .header-key-pill.is-bad { background:var(--page); color:var(--muted); border-color:var(--line); }
+html[data-ui] .cselect-trigger, html[data-ui] .cselect-menu { color:var(--ink); background:var(--page); border-color:var(--line); }
+html[data-ui] .cselect-opt { color:var(--ink); }
+html[data-ui] .cselect-opt:hover, html[data-ui] .cselect-opt.is-selected { background:var(--pale); color:var(--accent-text); }
+html[data-ui] .model-choice { border-radius:calc(var(--radius) / 2); background:var(--page); padding:14px 12px; }
+html[data-ui] .model-choice.is-selected { background:var(--pale); }
+html[data-ui] .model-choice-meta { font-variant-numeric:tabular-nums; }
+html[data-ui] .model-group-label { letter-spacing:.12em; }
+html[data-ui] .gen-sticky-inner { border-color:var(--line); border-radius:var(--radius); background:var(--white); box-shadow:var(--studio-shadow); }
+html[data-ui] #gen-submit { min-height:48px; font-size:16px; letter-spacing:.05em; }
+html[data-ui] .gen-insufficient { background:var(--pale); border-color:var(--line); color:var(--ink-2); border-radius:10px; }
+html[data-ui] .gen-insufficient strong { color:var(--ink); }
+html[data-ui] .empty { background:var(--page); padding:30px 18px; border-color:var(--line); border-radius:calc(var(--radius) / 2); }
+html[data-ui] .badge { background:var(--pale); color:var(--accent-text); border-color:var(--line); }
+html[data-ui] .task, html[data-ui] .task-id code { background:var(--page); border-color:var(--line); color:var(--ink-2); }
+html[data-ui] .key-advanced-details, html[data-ui] .key-pool-item { background:var(--page); border-color:var(--line); color:var(--ink-2); }
+html[data-ui] .desktop-cta { background:transparent; border-color:var(--line); margin:24px auto 0; }
+html[data-ui] .desktop-cta-title { color:var(--ink); }
+html[data-ui] .desktop-cta-desc { color:var(--muted); }
+html[data-ui] .footer { background:transparent; border-top:1px solid var(--line); padding:24px; gap:24px; }
+html[data-ui] .footer a { color:var(--muted); }
+/* Chat keeps its existing viewport and composer behavior. */
+html[data-ui] .chat-shell { background:var(--white); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--studio-shadow); }
+html[data-ui] .chat-top { border-color:var(--line); padding:22px; background:transparent; }
+html[data-ui] .chat-dock { border-color:var(--line); background:var(--white); }
+html[data-ui] .chat-composer { background:var(--page); border-color:var(--line); border-radius:12px; }
+html[data-ui] .chat-composer textarea { background:transparent; color:var(--ink); }
+html[data-ui] .chat-bubble--assistant { background:var(--page); color:var(--ink); border-color:var(--line); }
+html[data-ui] .chat-bubble--user { background:var(--pale); color:var(--ink); border-color:var(--line); }
+html[data-ui] .chat-avatar { background:var(--accent); color:var(--action-ink); border-color:var(--line); }
+html[data-ui] .chat-example-chip, html[data-ui] .chat-plan-card, html[data-ui] .chat-gate { background:var(--page); border-color:var(--line); color:var(--ink); }
+html[data-ui] .chat-example-title, html[data-ui] .chat-plan-kicker { color:var(--accent-text); }
+html[data-ui] .chat-example-blurb { color:var(--muted); }
+/* A / Night screening: soft pools of light, floating panels, violet controls. */
+html[data-ui="a"] .card { background:linear-gradient(135deg,#ffffff03,transparent 60%),var(--white); }
+html[data-ui="a"] .heading h1 { font-weight:500; }
+html[data-ui="a"] .chat-shell { background:linear-gradient(150deg,#29233355,transparent 60%),var(--white); }
+html[data-ui="a"] .brand img { box-shadow:0 0 28px #c4b2f322; }
+/* B / Atelier: print-like hierarchy, generous space, warm materials. */
+html[data-ui="b"] .heading h1, html[data-ui="b"] .chat-title { font-family:Georgia,'Songti SC','Noto Serif CJK SC',serif; font-size:38px; font-weight:400; }
+html[data-ui="b"] .brand-name { font-family:Georgia,'Songti SC',serif; letter-spacing:-.02em; font-weight:400; font-size:21px; }
+html[data-ui="b"] .tabs button.active { background:var(--white); }
+html[data-ui="b"] .card { padding:28px; border-top:2px solid #c6b29a; }
+html[data-ui="b"] .chat-top { border-bottom:1px solid var(--line); }
+html[data-ui="b"] .btn { border-radius:4px; }
+/* C / Cutting room: bold type, hard edges, chartreuse, numbered sections. */
+html[data-ui="c"] .app-header { border-top:5px solid var(--accent); }
+html[data-ui="c"] .heading h1, html[data-ui="c"] .chat-title { font-size:40px; font-weight:850; letter-spacing:-.06em; }
+html[data-ui="c"] .tabs button.active { background:var(--accent); color:var(--action-ink); box-shadow:none; }
+html[data-ui="c"] .tabs button.active::before { color:var(--action-ink); }
+html[data-ui="c"] .card-title { border-left:3px solid var(--accent); padding-left:10px; }
+html[data-ui="c"] .card { padding:20px; box-shadow:5px 5px 0 #0002; }
+html[data-ui="c"] .btn, html[data-ui="c"] .cselect-trigger, html[data-ui="c"] .chat-composer { border-radius:3px; }
+html[data-ui="c"] .brand-name { font-weight:850; letter-spacing:-.045em; }
+@media(min-width:1000px) {
+ html[data-ui] .columns { grid-template-columns:minmax(0,1.8fr) minmax(300px,1fr); gap:24px; }
+ html[data-ui] #panel-account .columns { grid-template-columns:1fr 1fr; }
+ html[data-ui] #panel-tasks { max-width:1000px; margin:auto; }
+ html[data-ui="c"] .tabs-inner { gap:0; }
+ html[data-ui="c"] .heading { border-bottom:1px solid var(--line); padding-bottom:24px; }
+}
+@media(max-width:600px) {
+ html[data-ui] .app-header { padding:16px 0 12px; }
+ html[data-ui] .header-bar { padding:0 16px; gap:14px; }
+ html[data-ui] .brand-block { flex-basis:100%; }
+ html[data-ui] .brand-name { font-size:17px; }
+ html[data-ui] .brand img { width:30px; height:30px; border-radius:8px; }
+ html[data-ui] .subtitle { padding-left:40px; font-size:10px; }
+ html[data-ui] .header-toolbar { justify-content:space-between; flex-basis:100%; gap:6px; }
+ html[data-ui] .header-actions { gap:6px; }
+ html[data-ui] .tabs-inner { padding:0 12px; gap:0; }
+ html[data-ui] .tabs button { padding:13px 8px; font-size:13px; }
+ html[data-ui] .tabs button::before { margin-right:5px; font-size:9px; }
+ html[data-ui] .page { padding:22px 14px; }
+ html[data-ui] .heading { margin-bottom:20px; }
+ html[data-ui] .heading h1, html[data-ui] .chat-title { font-size:27px; }
+ html[data-ui] .heading p { font-size:12px; line-height:1.7; }
+ html[data-ui] .card { padding:18px; margin-bottom:12px; }
+ html[data-ui] .common-models .model-choice { padding:12px 10px; }
+ html[data-ui] .common-models .model-choice strong { font-size:12px; }
+ html[data-ui] .common-models .model-choice-meta { font-size:10px; }
+ html[data-ui] .gen-sticky-bar { background:var(--white); border-color:var(--line); }
+ html[data-ui] .gen-sticky-inner { box-shadow:none; }
+ html[data-ui] .gen-sticky-inner .gen-insufficient { background:var(--pale); }
+ html[data-ui] .chat-top { padding:16px; }
+ html[data-ui] .chat-shell { border-radius:10px; }
+ html[data-ui] .chat-dock { background:var(--white); }
+ html[data-ui="b"] .heading h1 { font-size:30px; }
+ html[data-ui="c"] .heading h1 { font-size:32px; }
+ html[data-ui] .footer { padding:20px 14px; gap:12px; }
+}
+html[data-ui] .tabs button { border:0; }
+html[data-ui] .example-chip, html[data-ui] .example-preset { border-color:var(--line); background:var(--page); color:var(--ink); }
+html[data-ui] .chat-example-chip { border-color:var(--line); }
+html[data-ui] .statusbar { background:var(--page); color:var(--muted); }
+@media(max-width:540px) {
+ html[data-ui] #panel-generate .gen-bar-main { background:var(--white); border-color:var(--line); box-shadow:0 -8px 24px #0002; }
+}
+
+/* Audience review D / Premiere: midnight blue, clear rails, luminous cobalt. */
+html[data-ui="d"] {
+ color-scheme:dark;
+ --page:#0c1422; --white:#152236; --ink:#f2f6ff; --ink-2:#cedbed; --muted:#a6b7cf;
+ --line:#354862; --accent:#94baff; --accent-active:#bdd3ff; --accent-pressed:#77a4f6;
+ --accent-text:#a7c8ff; --accent-link:#a7c8ff; --pale:#233b60; --hover:#22334d; --pressed:#2c4466;
+ --btn-text:#dce8ff; --disabled-bg:#263246; --disabled-text:#9caec8;
+ --warn:#f3cd8a; --warn-soft:#382e20; --bad:#ffb4b4; --bad-soft:#3d242d;
+ --radius:12px; --action-ink:#0c2041; --studio-shadow:0 12px 32px #0002;
+ --studio-bg:radial-gradient(ellipse at 80% 0,#2d65b82b,transparent 55%);
+}
+html[data-ui="d"] .app-header { border-top:3px solid var(--accent); }
+html[data-ui="d"] .tabs button.active { background:var(--pale); box-shadow:inset 0 -3px var(--accent); }
+html[data-ui="d"] .heading h1, html[data-ui="d"] .chat-title { font-weight:750; letter-spacing:-.035em; }
+html[data-ui="d"] .card-title { border-bottom:1px solid var(--line); padding-bottom:12px; }
+html[data-ui="d"] .card { border-top-color:#607da5; }
+html[data-ui="d"] .model-choice.is-selected { box-shadow:inset 3px 0 var(--accent); }
+html[data-ui="d"] .brand-name { letter-spacing:-.02em; }
+/* E / Producer: graphite, burnished champagne, quieter editorial rhythm. */
+html[data-ui="e"] {
+ color-scheme:dark;
+ --page:#161513; --white:#22211e; --ink:#faf5e9; --ink-2:#ded5c5; --muted:#b9af9f;
+ --line:#49443b; --accent:#e4bf83; --accent-active:#f2d6a7; --accent-pressed:#cea768;
+ --accent-text:#efd09f; --accent-link:#efd09f; --pale:#3b3224; --hover:#353027; --pressed:#494031;
+ --btn-text:#eadfce; --disabled-bg:#302e29; --disabled-text:#b0a693;
+ --warn:#f1ce8d; --warn-soft:#3d3020; --bad:#ffb4a9; --bad-soft:#422a27;
+ --radius:5px; --action-ink:#2a1e0d; --studio-shadow:0 14px 40px #0002;
+ --studio-bg:radial-gradient(ellipse at 15% 0,#9f743d20,transparent 60%);
+}
+html[data-ui="e"] .brand-name { letter-spacing:.025em; }
+html[data-ui="e"] .heading h1, html[data-ui="e"] .chat-title { font-family:Georgia,'Songti SC',serif; font-weight:400; letter-spacing:-.025em; font-size:36px; }
+html[data-ui="e"] .card { border-top:2px solid #806d50; }
+html[data-ui="e"] .card-title { font-size:14px; letter-spacing:.06em; }
+html[data-ui="e"] .tabs button.active { color:var(--accent); }
+html[data-ui="e"] .btn, html[data-ui="e"] .model-choice, html[data-ui="e"] .chat-composer { border-radius:5px; }
+@media(min-width:1000px) {
+ html[data-ui="e"] .columns { grid-template-columns:minmax(0,1.65fr) minmax(320px,1fr); gap:32px; }
+ html[data-ui="e"] .heading { padding-bottom:22px; border-bottom:1px solid var(--line); }
+}
+@media(max-width:600px) {
+ html[data-ui="e"] .heading h1, html[data-ui="e"] .chat-title { font-size:29px; }
+}
+
+
+/* Shared surfaces missing from the first preview: deliberately scoped to opt-in.
+ * Preserve payment DOM, text, event handlers, visibility and status transitions. */
+html[data-ui] dialog, html[data-ui] dialog.payment-picker {
+ background:var(--white); color:var(--ink); border:1px solid var(--line);
+ border-radius:var(--radius); box-shadow:var(--studio-shadow);
+ max-height:calc(100dvh - 32px); overflow:auto;
+}
+html[data-ui] dialog::backdrop { background:#05070dc4; }
+html[data-ui] .payment-picker .payment-card { background:var(--page); color:var(--ink); border-color:var(--line); }
+html[data-ui] .payment-picker .payment-card[aria-pressed="true"] { background:var(--pale); border-color:var(--accent); }
+html[data-ui] .payment-picker .payment-video-estimate,
+html[data-ui] .payment-picker .payment-card[aria-pressed="true"] .payment-video-estimate,
+html[data-ui] .payment-auth-notice { background:var(--pale); color:var(--accent-text); border-color:var(--line); }
+html[data-ui] .payment-badge { background:var(--accent); color:var(--action-ink); }
+html[data-ui] .payment-picker .payment-method, html[data-ui] .payment-success-title { color:var(--ink); }
+html[data-ui] .payment-custom-range, html[data-ui] .payment-credits .payment-credits-label,
+html[data-ui] .payment-video-note, html[data-ui] .payment-links a,
+html[data-ui] .payment-picker .payment-close, html[data-ui] .payment-picker .payment-check,
+html[data-ui] .payment-picker .payment-again, html[data-ui] .payment-success-balance,
+html[data-ui] .payment-success-balance.is-pending { color:var(--muted); }
+html[data-ui] .payment-picker .payment-buy, html[data-ui] .payment-picker .payment-confirm,
+html[data-ui] .payment-picker .payment-go, html[data-ui] .payment-picker .payment-waiting .payment-check {
+ background:var(--accent); color:var(--action-ink); border-color:var(--accent);
+}
+html[data-ui] .payment-picker .payment-cancel { background:var(--page); color:var(--ink-2); border-color:var(--line); }
+html[data-ui] .payment-reopen { color:var(--accent-link); }
+html[data-ui] .payment-picker .payment-need { background:var(--warn-soft); color:var(--warn); }
+html[data-ui] .payment-picker .payment-status.is-error:not(:empty) { color:var(--bad); }
+html[data-ui] .payment-success-circle { fill:var(--pale); }
+html[data-ui] .payment-success-tick { stroke:var(--accent); }
+html[data-ui] .payment-method input[type="radio"] { accent-color:var(--accent); }
+html[data-ui] .payment-picker button:focus-visible, html[data-ui] dialog :focus-visible { outline-color:var(--accent); }
+html[data-ui] .toast { background:var(--ink); color:var(--page); border:1px solid var(--line); }
+html[data-ui] .callback-card { background:var(--white); box-shadow:var(--studio-shadow); }
+html[data-ui] #back-link { color:var(--action-ink); }
+/* Download has its own legacy stylesheet, so override its literal colors here. */
+html[data-ui]:has(.pack), html[data-ui] body:has(.pack) { background-color:var(--page); color:var(--ink); }
+html[data-ui] .pack { background:var(--white); border-color:var(--line); border-radius:var(--radius); }
+html[data-ui] body.is-windows #win-pack, html[data-ui] body.is-mac #mac-pack { background:var(--pale); border-color:var(--accent); }
+html[data-ui] .pack p, html[data-ui] body:has(.pack) .lead, html[data-ui] body:has(.pack) .muted { color:var(--muted); }
+html[data-ui] .pack a, html[data-ui] body:has(.pack) .muted a { color:var(--accent-link); overflow-wrap:anywhere; }
+html[data-ui] .steps { color:var(--ink-2); }
+html[data-ui] .pack code { background:var(--pale); color:var(--ink); overflow-wrap:anywhere; }
+html[data-ui] body:has(.pack) .lang-switch select { color-scheme:inherit; }
+@media(prefers-reduced-motion:reduce) { html[data-ui] .callback-progress { animation:none; } }
+
+/* Shared generation form: prompt first, with model controls on every screen. */
+html[data-ui="e"] .gen-prompt-field { border-color:#806d50; }
+html[data-ui="e"] .gen-prompt-field:hover,
+html[data-ui="e"] .gen-prompt-field:focus-within { border-color:var(--accent); box-shadow:0 0 0 2px #e4bf831a; }
+html[data-ui="e"] .gen-prompt-field:has(#gen-prompt.ai-plan-filled) { background:var(--pale); border-color:var(--accent); }
+@media(max-width:600px) {
+ html[data-ui="e"] #panel-generate .fields { gap:10px; }
+}
+
+/* Presets still fill the form; keep the retired sample surface out of the UI. */
+
+html[data-ui="e"] #panel-generate .ai-plan-filled:not(#gen-prompt),
+html[data-ui="e"] #panel-generate .cselect.ai-plan-filled .cselect-trigger {
+ border-color:var(--accent) !important; background-color:var(--pale) !important;
+ box-shadow:0 0 0 2px #e4bf831a;
+}
+
+/* Local review round: compact chrome and on-demand original examples. */
+html[data-ui] .subtitle, #panel-generate [data-i18n="gen_desc"] { display:none; }
+html[data-ui] .app-header { padding-top:12px; padding-bottom:12px; }
+html[data-ui] #panel-generate .heading { margin-bottom:14px; padding-bottom:12px; }
+html[data-ui] #panel-generate .heading h1 { font-size:26px; }
+.header-login-short { display:none; }
+#gen-preset-preview:not([hidden]) { display:block; }
+#gen-preset-preview[hidden] { display:none; }
+.preset-sample-video { object-fit:contain; max-height:360px; background:#111; border-radius:5px; }
+.preset-mute { margin-top:8px; min-width:44px; }
+html[data-ui] #gen-example-chips .chip-title { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; line-height:1.4; }
+@media(max-width:600px) {
+ html[data-ui] .app-header { padding:10px 0; }
+ html[data-ui] .header-bar { flex-direction:row; flex-wrap:nowrap; align-items:center; gap:4px; padding:0 8px; }
+ html[data-ui] .brand-block { flex:0 0 auto; }
+ html[data-ui] .brand { gap:3px; }
+ html[data-ui] .brand img { width:22px; height:22px; border-radius:0; }
+ html[data-ui] .brand-name { font-size:11px; letter-spacing:0; overflow:visible; }
+ html[data-ui] .brand-product { display:none; }
+ html[data-ui] .header-toolbar { flex:1 1 auto; flex-basis:auto; flex-wrap:nowrap; width:auto; gap:3px; justify-content:flex-end; }
+ html[data-ui] .header-actions { width:auto; flex-wrap:nowrap; gap:3px; }
+ html[data-ui] .header-key-pill { display:none; }
+ html[data-ui] .header-toolbar .btn, html[data-ui] .header-toolbar .credits-chip { font-size:10px; padding:5px 6px; min-height:30px; white-space:nowrap; }
+ html[data-ui] .account-cluster #header-oauth-login { flex:0 0 auto; min-width:0; }
+ .header-login-full { display:inline; }
+ .header-login-short { display:none; }
+ html[data-ui] #lang-select { width:auto; min-width:66px; padding:5px 15px 5px 4px; font-size:10px; background-position:right 4px center; background-size:8px 6px; }
+ html[data-ui] .account-cluster .user-chip { max-width:54px; font-size:10px; padding:5px; }
+ html[data-ui] #oauth-logout { font-size:10px; white-space:nowrap; }
+ html[data-ui] #panel-generate .heading h1 { font-size:23px; }
+ html[data-ui] #panel-generate .heading { margin-bottom:10px; padding-bottom:0; }
+ .preset-sample-video { max-height:280px; }
+}
+@media(max-width:600px) {
+ #gen-example-chips { grid-template-columns:repeat(4,minmax(0,1fr)); }
+ html[data-ui] #gen-example-chips .example-chip { padding:7px 3px; font-size:11px; }
+ html[data-ui] .header-actions #oauth-logout { display:none; }
+}
+@media(max-width:600px) {
+ html[data-ui] .desktop-cta-actions .desktop-cta-alt { max-width:100%; white-space:normal; }
+}
+@media(max-width:600px) {
+ html[data-ui] .desktop-cta-actions { min-width:0; max-width:100%; }
+}
+@media(max-width:600px) {
+ html[data-ui] .header-toolbar .credits-chip { max-width:none; flex:none; white-space:nowrap; line-height:1.3; text-align:center; padding-inline:4px; }
+ html[data-ui] #gen-example-chips .chip-title { font-size:10px; overflow-wrap:normal; word-break:normal; hyphens:none; text-wrap:balance; }
+}
+
+/* Keep authored CJK phrases together; Latin and Korean labels wrap at spaces. */
+#gen-example-chips .chip-word { white-space:nowrap; }
+@media(max-width:540px) {
+ html[data-ui] #panel-generate .gen-bar-main .gen-cost-inline {
+  flex:0 0 auto; max-width:none; white-space:nowrap; font-size:11px;
+ }
+ html[data-ui] #panel-generate .gen-bar-main { gap:8px; }
+ html[data-ui] #panel-generate .gen-primary-actions { min-width:0; }
+}
+
+/* A signed-in balance includes both its value and the top-up action. */
+@media(max-width:600px) {
+ html[data-ui] .header-bar:has(#oauth-account:not([hidden])) .brand-name { font-size:9px; }
+ html[data-ui] .header-bar:has(#oauth-account:not([hidden])) .brand img { width:18px; height:18px; }
+ html[data-ui] .header-bar:has(#oauth-account:not([hidden])) #lang-select { min-width:62px; font-size:9px; }
+ html[data-ui] .header-bar:has(#oauth-account:not([hidden])) .credits-chip { font-size:9px; padding-inline:3px; }
+ html[data-ui] .header-bar:has(#oauth-account:not([hidden])) .user-chip { display:block; min-width:0; max-width:64px; padding-inline:3px; }
+}
+
+@media(max-width:600px) {
+ html[data-ui] #gen-example-chips .chip-title { word-break:keep-all; }
+ html[data-ui]:lang(zh-CN) #gen-example-chips .chip-title { font-size:11px; }
+ html[data-ui]:lang(pt) #gen-example-chips .example-chip { padding-inline:0; }
+ html[data-ui]:lang(pt) #gen-example-chips .chip-title { font-size:9px; }
+}
+
+/* Keep the existing discount wording beside each model name. */
+html[data-ui] .model-choice .discount-badge { margin-left:6px; vertical-align:middle; background:var(--pale); color:var(--accent-text); }
+
+/* On phones the logo carries the brand, leaving room for complete header labels. */
+@media(max-width:600px) {
+ html[data-ui] .header-bar .brand-name { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+ html[data-ui] .header-bar .brand img { width:18px; height:18px; }
+ html[data-ui] .header-toolbar .btn, html[data-ui] .header-toolbar .credits-chip { font-size:9px; padding-inline:3px; }
+ html[data-ui]:lang(es) .header-toolbar #header-oauth-login { font-size:8.5px; }
+ html[data-ui] .header-bar:has(#oauth-account:not([hidden])) .credits-chip { max-width:calc(100vw - 180px); overflow:hidden; text-overflow:ellipsis; }
+ html[data-ui] .header-bar:has(#oauth-account:not([hidden])) #billing-chip-text { overflow:hidden; text-overflow:ellipsis; }
+}

@@ -1699,3 +1699,22 @@ body.on-chat-tab .toast { top: calc(12px + env(safe-area-inset-top, 0px)); botto
 .payment-picker .payment-again { margin-top: 12px; background: transparent; border: 0; padding: 6px 10px; color: #5f7388; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .payment-picker.is-success .payment-links { margin-top: 18px; }
 .payment-picker .payment-status.is-error:not(:empty) { text-align: center; color: #b42318; font-size: 14px; font-weight: 600; }
+
+/* Common models remain one tap away; the full catalog uses native buttons. */
+.model-picker { margin: 8px 0 12px; }
+.model-group-label { font-size: 11px; letter-spacing: .07em; color: var(--muted); margin: 12px 0 8px; font-weight: 600; }
+.common-models { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.model-choice { width: 100%; min-width: 0; text-align: left; border: 1px solid var(--line); border-radius: 10px; background: var(--white); color: var(--ink); padding: 12px; cursor: pointer; font: inherit; }
+.model-choice strong { display: block; font-size: 13px; line-height: 1.4; }
+.model-choice-meta { display: block; color: var(--muted); font-size: 11px; margin-top: 5px; }
+.model-choice:hover { background: var(--hover); border-color: var(--accent-text); }
+.model-choice.is-selected { border-color: var(--accent-text); background: var(--pale); box-shadow: inset 0 0 0 1px var(--accent-text); }
+.model-choice.is-selected strong::before { content: '● '; color: var(--accent-text); }
+.model-choice:focus-visible, .more-models-toggle:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+.more-models-toggle { width: 100%; margin-top: 10px; }
+.more-models-toggle::after { content: ' ＋'; }
+.more-models-toggle[aria-expanded=true]::after { content: ' −'; }
+.more-models-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 2px; }
+.model-brand .model-choice { margin-bottom: 6px; }
+.selected-more-model { margin-top: 8px; }
+@media(max-width:600px) { .common-models { grid-template-columns: 1fr; gap: 6px; } .common-models .model-choice { display:flex; align-items:center; justify-content:space-between; gap:10px; } .common-models .model-choice-meta { margin:0; text-align:right; } .more-models-panel { grid-template-columns:1fr; } }

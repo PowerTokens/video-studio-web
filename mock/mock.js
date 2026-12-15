@@ -32,7 +32,7 @@
   function delay(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function rid() { return 'mock_' + Math.random().toString(36).slice(2, 12); }
 
-  var WAN = ['wan3.0-video', 'wan3.0-video-prime'];
+  var WAN = ['wan3.0-video', 'wan3.0-video-prime', 'happywan', 'happywan-prime'];
   var SEEDANCE = [
     'dreamina-seedance-2-0-260128',
     'dreamina-seedance-2-0-fast-260128',
