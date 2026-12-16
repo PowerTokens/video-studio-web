@@ -10,6 +10,7 @@ html[data-ui="a"] {
   --studio-bg:radial-gradient(ellipse at 85% 4%,#7060a324,transparent 48%),radial-gradient(ellipse at 0 50%,#334a7020,transparent 50%);
 }
 html[data-ui="b"] {
+  color-scheme:light;
   --page:#f3efe8; --white:#fffcf7; --ink:#302b27; --ink-2:#53473e; --muted:#7b6a5c;
   --line:#ddd3c5; --accent:#71533e; --accent-active:#5e412f; --accent-pressed:#483223;
   --accent-text:#76513a; --accent-link:#76513a; --pale:#efe4d6; --hover:#f3eadf; --pressed:#e8d7c5;
@@ -50,6 +51,10 @@ html[data-ui] .heading p { margin-top:10px; max-width:760px; line-height:1.8; }
 html[data-ui] .card { border-color:var(--line); border-radius:var(--radius); padding:24px; box-shadow:var(--studio-shadow); background:var(--white); }
 html[data-ui] .card-title { font-size:15px; letter-spacing:.03em; margin-bottom:14px; }
 html[data-ui] input, html[data-ui] select, html[data-ui] textarea { color:var(--ink); background-color:var(--page); border-color:var(--line); accent-color:var(--accent); }
+/* Native menus follow the theme too, including platforms that ignore option colors. */
+html[data-ui] select, html[data-ui] #lang-select { color-scheme:inherit; }
+html[data-ui] select option, html[data-ui] select optgroup { background-color:var(--white); color:var(--ink); }
+html[data-ui] select option:hover, html[data-ui] select option:checked { background-color:var(--accent); color:var(--action-ink); }
 html[data-ui] input::placeholder, html[data-ui] textarea::placeholder { color:var(--muted); opacity:1; }
 html[data-ui] input:focus, html[data-ui] select:focus, html[data-ui] textarea:focus { border-color:var(--accent); }
 html[data-ui] .btn, html[data-ui] .btn-credits, html[data-ui] .credits-chip, html[data-ui] .lang-switch select { border-color:var(--line); background:var(--white); color:var(--ink-2); border-radius:8px; }
