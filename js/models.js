@@ -23,10 +23,10 @@
 
   function links(docsPath, modelId) {
     return {
-      docs_url: 'https://docs.powertokens.ai/en/zmodelVideo/' + docsPath + '?' + UTM,
-      docs_url_zh: 'https://docs.powertokens.ai/zh-Hans/zmodelVideo/' + docsPath + '?' + UTM,
-      model_page_url: 'https://powertokens.ai/models/' + modelId + '?' + UTM,
-      model_page_url_zh: 'https://powertokens.ai/zh-Hans/models/' + modelId + '?' + UTM
+      docs_url: 'https://docs.powertokens.ai/en/zmodelVideo/' + docsPath + '?' + UTM + '&utm_content=web.model_docs',
+      docs_url_zh: 'https://docs.powertokens.ai/zh-Hans/zmodelVideo/' + docsPath + '?' + UTM + '&utm_content=web.model_docs',
+      model_page_url: 'https://powertokens.ai/models/' + modelId + '?' + UTM + '&utm_content=web.model_price',
+      model_page_url_zh: 'https://powertokens.ai/zh-Hans/models/' + modelId + '?' + UTM + '&utm_content=web.model_price'
     };
   }
 

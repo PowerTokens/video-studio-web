@@ -17,7 +17,7 @@
   var EVENTS = {
     payment_reconfirm_shown: true, payment_reconfirm_continue: true,
     credit_gate_shown: true, credit_gate_blocked: true, prompt_clear: true, chat_entry_click: true, chat_plan_ready: true, chat_need_login_show: true,
-    example_click: true, prompt_edited: true,
+    example_click: true, prompt_edited: true, model_card_select: true,
     ai_plan_click: true, ai_plan_applied: true,
     app_open: true,
     login_success: true,
@@ -62,7 +62,7 @@
     has_payment_ref: true, redirect_ok: true, redirect_protocol: true, redirect_host: true,
     utm_source: true, utm_medium: true, utm_campaign: true, utm_content: true, utm_term: true,
     initial_utm_source: true, initial_utm_medium: true, initial_utm_campaign: true, initial_utm_content: true, initial_utm_term: true,
-    input_mode: true
+    input_mode: true, brand_group: true
   };
 
   var FORBIDDEN = {
@@ -250,6 +250,10 @@
       } else if (key === 'input_mode') {
         value = String(value || '').trim().toLowerCase();
         if (!SAFE_INPUT_MODE[value]) continue;
+      } else if (key === 'brand_group') {
+        if (event !== 'model_card_select' || ['Seedance', 'Wan / HappyWan', 'MiniMax / Hailuo', 'Vidu', 'Kling'].indexOf(value) < 0) continue;
+      } else if (event === 'model_card_select' && key === 'source') {
+        if (value !== 'featured' && value !== 'more') continue;
       } else if (key === 'source') {
         value = String(value || '').trim().toLowerCase();
         if (event === 'chat_entry_click' && !['generate_banner','tab','panel_show'].includes(value)) continue;
@@ -803,8 +807,10 @@
     return track('login_success', props);
   }
 
-  function notifyBillingClick(source) {
-    return track('billing_click', { source: source });
+  function notifyBillingClick(source, model) {
+    var props = { source: source };
+    if (typeof model === 'string' && model) props.model = model;
+    return track('billing_click', props);
   }
 
   function notifyDesktopDownloadClick(source) {

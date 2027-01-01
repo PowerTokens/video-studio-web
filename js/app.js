@@ -870,8 +870,13 @@
     else go();
   }
 
-  function openInAppPayment(source, suggested) {
-    notifyBillingClick(source);
+  function openInAppPayment(source, suggested, model) {
+    var trackedModel = model;
+    try {
+      if (!trackedModel && source !== 'chat' && (source === 'generate_tip' || currentTabName() === 'generate') &&
+          gen && typeof gen.model === 'string' && Object.prototype.hasOwnProperty.call(M.MODELS, gen.model)) trackedModel = gen.model;
+    } catch (_) { /* Analytics must not interrupt top-up. */ }
+    notifyBillingClick(source, trackedModel);
     if (window.VSPayment && typeof window.VSPayment.show === 'function') {
       window.VSPayment.show({
         lang: lang,
@@ -1177,11 +1182,24 @@
   }
 
   var moreModelsOpen = false;
+  var MODEL_BRAND_GROUPS = [
+    ['Seedance', ['dreamina-seedance-2-0-fast-260128', 'dreamina-seedance-2-0-260128', 'dreamina-seedance-2-5-260628', 'dreamina-seedance-2-6-261215', 'dreamina-seedance-2-6-flash-261215']],
+    ['Wan / HappyWan', ['wan3.0-video-prime', 'happywan-prime']],
+    ['MiniMax / Hailuo', ['MiniMax-H3', 'MiniMax-Hailuo-2.3']],
+    ['Vidu', ['viduq4-preview']], ['Kling', ['kling-v3', 'kling-4.5-preview']]
+  ];
+  function modelBrandGroup(id) {
+    for (var i = 0; i < MODEL_BRAND_GROUPS.length; i++) {
+      if (MODEL_BRAND_GROUPS[i][1].indexOf(id) >= 0) return MODEL_BRAND_GROUPS[i][0];
+    }
+    var family = M.MODELS[id] && M.MODELS[id].family;
+    return { seedance: 'Seedance', wan: 'Wan / HappyWan', h3: 'MiniMax / Hailuo', hailuo: 'MiniMax / Hailuo', vidu: 'Vidu', kling: 'Kling' }[family] || '';
+  }
   function renderModelPicker() {
     var host = $('model-picker');
     host.innerHTML = '';
     var common = [M.DEFAULT_MODEL_ID, 'wan3.0-video', 'happywan'];
-    function choice(id, parent) {
+    function choice(id, parent, source) {
       var m = M.getModel(id);
       var b = el('button', 'model-choice' + (gen.model === id ? ' is-selected' : ''));
       b.type = 'button'; b.dataset.model = id;
@@ -1192,12 +1210,23 @@
       b.appendChild(title);
       var rt = M.rangeText(m);
       b.appendChild(el('span', 'model-choice-meta', t('model_limits', rt.seconds, rt.resolutions)));
-      b.addEventListener('click', function () { selectGenModel(id); host.querySelector('[data-model="' + id + '"]').focus(); });
+      b.addEventListener('click', function () {
+        var changed = gen.model !== id;
+        selectGenModel(id);
+        if (changed && gen.model === id) {
+          try {
+            if (window.VSAnalytics) window.VSAnalytics.track('model_card_select', {
+              model: id, source: source || 'more', brand_group: modelBrandGroup(id)
+            });
+          } catch (_) { /* Analytics must not interrupt model selection. */ }
+        }
+        host.querySelector('[data-model="' + id + '"]').focus();
+      });
       parent.appendChild(b);
     }
     host.appendChild(el('p', 'model-group-label', t('models_common')));
     var row = el('div', 'common-models');
-    common.forEach(function (id) { choice(id, row); }); host.appendChild(row);
+    common.forEach(function (id) { choice(id, row, 'featured'); }); host.appendChild(row);
     if (common.indexOf(gen.model) < 0) {
       var selected = el('div', 'selected-more-model'); choice(gen.model, selected); host.appendChild(selected);
     }
@@ -1207,15 +1236,10 @@
     toggle.addEventListener('click', function () { moreModelsOpen = !moreModelsOpen; renderModelPicker(); $('more-models-toggle').focus(); });
     host.appendChild(toggle);
     var panel = el('div', 'more-models-panel'); panel.id = 'more-models-panel'; panel.hidden = !moreModelsOpen;
-    var groups = [
-      ['Seedance', ['dreamina-seedance-2-0-fast-260128', 'dreamina-seedance-2-0-260128', 'dreamina-seedance-2-5-260628', 'dreamina-seedance-2-6-261215', 'dreamina-seedance-2-6-flash-261215']],
-      ['Wan / HappyWan', ['wan3.0-video-prime', 'happywan-prime']],
-      ['MiniMax / Hailuo', ['MiniMax-H3', 'MiniMax-Hailuo-2.3']],
-      ['Vidu', ['viduq4-preview']], ['Kling', ['kling-v3', 'kling-4.5-preview']]
-    ];
+    var groups = MODEL_BRAND_GROUPS;
     groups.forEach(function (group) {
       var section = el('section', 'model-brand'); section.appendChild(el('h4', 'model-group-label', group[0]));
-      group[1].forEach(function (id) { choice(id, section); }); panel.appendChild(section);
+      group[1].forEach(function (id) { choice(id, section, 'more'); }); panel.appendChild(section);
     });
     host.appendChild(panel);
   }
@@ -1415,7 +1439,7 @@
       show(hint, !!insuff);
       if (insuff) {
         suggestedPackage = creditsNeeded - oc <= 5000 ? 5 : creditsNeeded - oc <= 20000 ? 20 : 50;
-        if (newlyVisible) { try { if (window.VSAnalytics) window.VSAnalytics.track('credit_gate_shown', {surface: 'generate', selection: 'preset-' + suggestedPackage}); } catch (_) {} }
+        if (newlyVisible) { try { if (window.VSAnalytics) window.VSAnalytics.track('credit_gate_shown', {surface: 'generate', selection: 'preset-' + suggestedPackage, model: gen.model}); } catch (_) {} }
         $('gen-insufficient-body').textContent = t('credits_insufficient_tip', localeNum(oc), localeNum(creditsNeeded));
         $('gen-insufficient-suggest').textContent = t('credits_insufficient_suggest', suggestedPackage, localeNum(suggestedPackage * 1000));
       }
@@ -1425,10 +1449,10 @@
     try { if (window.VSChatPilot && window.VSChatPilot.renderGate) window.VSChatPilot.renderGate(); } catch (eGate) { /* ignore */ }
   }
 
-  function notifyBillingClick(source) {
+  function notifyBillingClick(source, model) {
     try {
       if (window.VSAnalytics && window.VSAnalytics.notifyBillingClick) {
-        window.VSAnalytics.notifyBillingClick(source);
+        window.VSAnalytics.notifyBillingClick(source, model);
       }
     } catch (eBill) { /* ignore */ }
   }
@@ -2011,7 +2035,7 @@
       var need = M.estimateCreditsFromUsd(preCost.total);
       var have = oauthCredits();
       if (typeof need === 'number' && typeof have === 'number' && need > have) {
-        try { if (window.VSAnalytics) window.VSAnalytics.track('credit_gate_blocked', {surface: 'generate'}); } catch (_) {}
+        try { if (window.VSAnalytics) window.VSAnalytics.track('credit_gate_blocked', {surface: 'generate', model: gen.model}); } catch (_) {}
         rememberIntendedGenerate();
         renderGenCost();
         pulseGate($('gen-insufficient'));
@@ -2192,8 +2216,9 @@
       top.type = 'button';
       top.addEventListener('click', function (ev) {
         ev.preventDefault();
-        notifyBillingClick('quota');
-        openInAppPayment('quota_tip', pkg);
+        var taskModel = rec.model && Object.prototype.hasOwnProperty.call(M.MODELS, rec.model) ? rec.model : '';
+        notifyBillingClick('quota', taskModel);
+        openInAppPayment('quota_tip', pkg, taskModel);
       });
       balGate.appendChild(top);
       card.appendChild(balGate);
