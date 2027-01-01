@@ -1063,7 +1063,8 @@
     var model = form.model || M.DEFAULT_MODEL_ID;
     var duration = Number(form.duration || 5);
     var resolution = form.resolution || '720p';
-    return model === M.DEFAULT_MODEL_ID && duration === 5 && resolution === '720p';
+    var ratio = form.ratio || '16:9';
+    return model === M.DEFAULT_MODEL_ID && duration === 5 && resolution === '720p' && ratio === '16:9';
   }
   var allowDefaultPreset = savedGenForm === null;
   var gen = savedGenForm || {};
@@ -1095,6 +1096,8 @@
   }
   function retainCompletedTrial(rec) {
     if (!rec || rec.state !== 'done' || rec.compare_id || rec.model !== 'wan3.0-video' || rec.duration !== 2 || rec.resolution !== '480p') return;
+    // Only a clip this page submitted as the budget trial counts; an older Wan 2s 480p history entry must not rewrite the form.
+    if ((A.store.get('trial_submits', []) || []).indexOf(rec.local_id) < 0) return;
     if (A.store.get('retained_trial', null) === rec.local_id) return;
     A.store.set('retained_trial', rec.local_id);
     if (gen.paramsSource !== 'default') return;
@@ -1126,6 +1129,8 @@
     if (gen.paramsSource !== 'default') return;
     var tier = budgetTier();
     if (tier === 'unknown') return;
+    // Below 100: keep whatever the default form currently shows (e.g. Wan 2s 480p after a trial submit) and only show insufficient.
+    if (tier === 'below100') return;
     var trial = tier === 'trial';
     var desiredModel = trial ? 'wan3.0-video' : M.DEFAULT_MODEL_ID;
     var desiredDuration = trial ? 2 : 5;
@@ -1261,7 +1266,7 @@
   }
 
   function selectGenModel(id, automatic) {
-    if (!automatic) markParamsChosen();
+    if (!automatic && id !== gen.model) markParamsChosen();
     gen.model = id;
     var m = M.getModel(id);
     var s = M.snapParams(m, gen.duration, gen.resolution, gen.ratio);
@@ -2037,6 +2042,7 @@
     btn.textContent = t('generating_btn');
     btn.setAttribute('data-i18n', 'generating_btn');
     var plan = { model: gen.model, prompt: prompt, duration: gen.duration, resolution: gen.resolution, ratio: gen.ratio, cost: cost, has_image: !!media.length, source: aiPlanSource ? 'ai_plan' : undefined };
+    var trialSubmit = gen.model === 'wan3.0-video' && Number(gen.duration) === 2 && gen.resolution === '480p' && gen.paramsSource !== 'user';
     A.store.set('last_single', null);
     var first = true;
     A.submit(plan, built, key, function (info) {
@@ -2054,6 +2060,11 @@
     // Show the "submitting" card right away.
     var pending = A.loadTasks()[0];
     if (pending) { A.store.set('last_single', pending.local_id); renderResults(); }
+    if (trialSubmit && pending) {
+      var trialIds = (A.store.get('trial_submits', []) || []).slice(-19);
+      trialIds.push(pending.local_id);
+      A.store.set('trial_submits', trialIds);
+    }
     var pc = $('progress-card');
     if (pc.scrollIntoView) pc.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }

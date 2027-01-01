@@ -1673,12 +1673,8 @@ body.on-chat-tab .toast { top: calc(12px + env(safe-area-inset-top, 0px)); botto
   #panel-generate .gen-bar-main .gen-cost-inline { margin: 0; width: auto; flex: 0 1 38%; text-align: left; font-size: 12.5px; line-height: 1.3; }
   #panel-generate .gen-bar-main .gen-primary-actions { flex: 1 1 auto; margin: 0; display: flex; gap: 8px; }
   #panel-generate .gen-bar-main .gen-primary-actions .btn { flex: 1 1 auto; width: auto; }
-  /* The status bar only appears while tasks run; then the pinned bar sits above it. */
+  /* The status bar only appears while tasks run. */
   .statusbar.is-quiet { display: none; }
-  body:has(#panel-generate:not([hidden])):has(.statusbar:not(.is-quiet)) .gen-bar-main { bottom: calc(31px + env(safe-area-inset-bottom, 0px)); padding-bottom: 10px; }
-  /* While the on-screen keyboard is open, get out of the way of the field (class set from app.js). */
-  body.kbd-open #panel-generate .gen-bar-main { display: none; }
-  body:has(#panel-generate:not([hidden])) .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 }
 .payment-picker .payment-need[hidden] { display:none; }
 

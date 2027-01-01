@@ -73,6 +73,7 @@ html[data-ui] .gen-sticky-inner { border-color:var(--line); border-radius:var(--
 html[data-ui] #gen-submit { min-height:48px; font-size:16px; letter-spacing:.05em; }
 html[data-ui] .gen-insufficient { background:var(--pale); border-color:var(--line); color:var(--ink-2); border-radius:10px; }
 html[data-ui] .gen-insufficient strong { color:var(--ink); }
+html[data-ui] .gen-insufficient .gen-insufficient-suggest { color:var(--ink); }
 html[data-ui] .empty { background:var(--page); padding:30px 18px; border-color:var(--line); border-radius:calc(var(--radius) / 2); }
 html[data-ui] .badge { background:var(--pale); color:var(--accent-text); border-color:var(--line); }
 html[data-ui] .task, html[data-ui] .task-id code { background:var(--page); border-color:var(--line); color:var(--ink-2); }

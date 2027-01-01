@@ -284,7 +284,160 @@ try {
     await s.context.close();
   }
 
-  console.log('smoke-first-clip-browser: PASS (balance matrix, transitions, completed retention, signed-out, sample-only presets, desktop/phone layout, UTM)');
+  const formState = (page) => page.evaluate(() => ({
+    model: document.getElementById('gen-model').value,
+    dur: document.getElementById('gen-duration').value,
+    res: document.getElementById('gen-res').value,
+    ratio: document.getElementById('gen-ratio').value,
+    saved: JSON.parse(localStorage.getItem('vsw.gen_form') || '{}'),
+  }));
+  const setBalance = async (s, c) => {
+    s.setCredits(c);
+    await s.page.evaluate((c) => {
+      localStorage.setItem('vsw.oauth_profile', JSON.stringify({ sub: 'smoke-user', name: 'Smoke User', credits: c }));
+      window.dispatchEvent(new Event('vs:credits-changed'));
+    }, c);
+  };
+  const MINI = 'dreamina-seedance-2-0-mini-260615';
+
+  // 6. User-chosen params survive balance changes
+  {
+    const s = await openApp(browser, { credits: 1000, lang: 'zh' });
+    await s.page.click('#model-picker [data-model="happywan"]');
+    let st = await formState(s.page);
+    assert.equal(st.model, 'happywan');
+    if (st.saved.paramsSource) assert.equal(st.saved.paramsSource, 'user');
+    const chosen = { model: st.model, dur: st.dur, res: st.res, ratio: st.ratio };
+    for (const c of [120, 40, 1000, 100]) {
+      await setBalance(s, c);
+      st = await formState(s.page);
+      assert.deepEqual({ model: st.model, dur: st.dur, res: st.res, ratio: st.ratio }, chosen, `user params kept at ${c}`);
+    }
+    assert.deepEqual(s.pageErrors, []);
+    await s.context.close();
+  }
+
+  // 7. Legacy Mini 5s 720p with only the ratio changed stays user (ratio not snapped by trial)
+  for (const credits of [100, 120]) {
+    const s = await openApp(browser, {
+      credits,
+      genForm: { model: MINI, duration: 5, resolution: '720p', ratio: '9:16', prompt: '' },
+    });
+    const st = await formState(s.page);
+    assert.equal(st.model, MINI, `ratio-only legacy credits=${credits} model`);
+    assert.equal(st.ratio, '9:16', `ratio-only legacy credits=${credits} ratio`);
+    assert.equal(st.dur, '5');
+    if (st.saved.paramsSource) assert.equal(st.saved.paramsSource, 'user');
+    assert.deepEqual(s.pageErrors, []);
+    await s.context.close();
+  }
+
+  // 8. Old last_single Wan 2s 480p history must not rewrite a default form at 1000 (or 120)
+  for (const credits of [1000, 120]) {
+    const s = await openApp(browser, { credits, lang: 'zh' });
+    await s.page.evaluate(() => {
+      localStorage.setItem('vsw.tasks', JSON.stringify([{ local_id: 'old-wan-history', task_id: 'old-remote', state: 'done', model: 'wan3.0-video', prompt: 'old clip', duration: 2, resolution: '480p', ratio: '9:16', created: Date.now() - 86400000, video_url: '' }]));
+      localStorage.setItem('vsw.last_single', JSON.stringify('old-wan-history'));
+      localStorage.removeItem('vsw.retained_trial');
+    });
+    await s.page.reload({ waitUntil: 'domcontentloaded' });
+    await s.page.waitForFunction(() => window.VSApi && document.querySelectorAll('#gen-example-chips .example-chip').length > 0);
+    await s.page.waitForTimeout(300);
+    const st = await formState(s.page);
+    assert.equal(st.model, credits >= 155 ? MINI : 'wan3.0-video', `old history credits=${credits} model`);
+    if (credits >= 155) {
+      assert.equal(st.dur, '5');
+      assert.equal(st.res, '720p');
+      assert.equal(st.ratio, '16:9', 'old history ratio not copied');
+    }
+    assert.notEqual(st.saved.paramsSource, 'completed', `old history credits=${credits} not retained`);
+    assert.deepEqual(s.pageErrors, []);
+    await s.context.close();
+  }
+
+  // 9. Balance drop below 100 after a trial submit keeps Wan 2s 480p and shows insufficient
+  {
+    const s = await openApp(browser, { credits: 100, lang: 'zh' });
+    await s.page.fill('#gen-prompt', 'A calm ocean wave at sunrise');
+    await s.page.click('#gen-submit');
+    await s.page.waitForFunction(() => window.__submitCalls === 1);
+    await setBalance(s, 40);
+    const st = await formState(s.page);
+    assert.equal(st.model, 'wan3.0-video', 'drop <100 keeps Wan');
+    assert.equal(st.dur, '2');
+    assert.equal(st.res, '480p');
+    assert.equal(await s.page.evaluate(() => document.getElementById('gen-insufficient').hidden), false, 'insufficient shown');
+    assert.deepEqual(s.pageErrors, []);
+    await s.context.close();
+    // Fresh default form below 100 still starts on Mini
+    const f = await openApp(browser, { credits: 40, lang: 'zh' });
+    const fs = await formState(f.page);
+    assert.equal(fs.model, MINI);
+    assert.equal(fs.dur, '5');
+    await f.context.close();
+  }
+
+  // 10. Phone Generate stays visible while the prompt is focused (kbd-open)
+  {
+    const s = await openApp(browser, { width: 390, height: 844, credits: 100, lang: 'zh' });
+    await s.page.click('#gen-prompt');
+    await s.page.evaluate(() => document.body.classList.add('kbd-open'));
+    await s.page.setViewportSize({ width: 390, height: 480 });
+    const vis = await s.page.evaluate(() => {
+      const btn = document.getElementById('gen-submit');
+      const bar = document.querySelector('#panel-generate .gen-bar-main');
+      const r = btn.getBoundingClientRect();
+      return { display: getComputedStyle(bar).display, w: r.width, h: r.height, visible: !!(btn.offsetWidth || btn.offsetHeight || btn.getClientRects().length), focused: document.activeElement.id };
+    });
+    assert.equal(vis.focused, 'gen-prompt');
+    assert.notEqual(vis.display, 'none', 'phone Generate bar not hidden with kbd-open');
+    assert.equal(vis.visible, true, 'phone Generate visible');
+    assert.ok(vis.w > 0 && vis.h > 0);
+    assert.deepEqual(s.pageErrors, []);
+    await s.context.close();
+  }
+
+  // 11. Clicking the already-selected model card does not mark params as user-chosen
+  {
+    const s = await openApp(browser, { credits: 100, lang: 'zh' });
+    assert.equal(await s.page.locator('#gen-model').inputValue(), 'wan3.0-video');
+    await s.page.click('#model-picker [data-model="wan3.0-video"]');
+    let st = await formState(s.page);
+    assert.notEqual(st.saved.paramsSource, 'user', 're-clicking selected model keeps default');
+    await setBalance(s, 1000);
+    st = await formState(s.page);
+    assert.equal(st.model, MINI, 'trial still adapts to Mini at 1000');
+    assert.equal(st.dur, '5');
+    await s.page.click('#model-picker [data-model="' + MINI + '"]');
+    await setBalance(s, 120);
+    st = await formState(s.page);
+    assert.equal(st.model, 'wan3.0-video', 're-clicking selected Mini keeps default');
+    assert.deepEqual(s.pageErrors, []);
+    await s.context.close();
+  }
+
+  // 12. Insufficient card suggestion text is readable in every theme
+  {
+    const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    for (const ui of ['a', 'b', 'c', 'd', 'e', null]) {
+      const s = await openApp(browser, { credits: 40, lang: 'zh' });
+      const cols = await s.page.evaluate((ui) => {
+        if (ui) document.documentElement.setAttribute('data-ui', ui); else document.documentElement.removeAttribute('data-ui');
+        const el = document.getElementById('gen-insufficient-suggest');
+        let bg = 'rgb(255, 255, 255)';
+        for (let n = el; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)) { bg = c; break; } }
+        return { hidden: document.getElementById('gen-insufficient').hidden, fg: getComputedStyle(el).color, bg, text: el.textContent.length };
+      }, ui);
+      assert.equal(cols.hidden, false);
+      assert.ok(cols.text > 0);
+      const [l1, l2] = [lum(cols.fg), lum(cols.bg)].sort((x, y) => y - x);
+      const ratio = (l1 + 0.05) / (l2 + 0.05);
+      assert.ok(ratio >= 4.5, `theme=${ui} suggest contrast ${ratio.toFixed(2)}`);
+      await s.context.close();
+    }
+  }
+
+  console.log('smoke-first-clip-browser: PASS (balance matrix, transitions, completed retention, signed-out, sample-only presets, desktop/phone layout, UTM, user params, ratio-only legacy, old history, drop <100, kbd-open, re-click model, theme contrast)');
 } finally {
   if (browser) await browser.close();
   await new Promise((r) => server.close(r));
