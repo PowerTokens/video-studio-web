@@ -415,7 +415,12 @@
       options.login();
     };
     var links = el('div'); links.className = 'payment-links';
-    var history = el('a', c[13], links); history.href = 'https://powertokens.ai/billing'; history.target = '_blank'; history.rel = 'noopener';
+    var history = el('a', c[13], links);
+    var billingBase = options.lang === 'zh' ? 'https://powertokens.ai/zh-Hans/billing' : 'https://powertokens.ai/billing';
+    history.href = (root.VSUtm && typeof root.VSUtm.buildOutbound === 'function')
+      ? root.VSUtm.buildOutbound(billingBase, 'web.billing', { forceProduct: true })
+      : billingBase + '?utm_source=videostudio&utm_medium=web&utm_campaign=video-studio&utm_content=web.billing';
+    history.target = '_blank'; history.rel = 'noopener';
     var noteCopy = root.VSPaymentCopy || {};
     var noteText = typeof c[25] === 'string' ? c[25] : (noteCopy.en && typeof noteCopy.en[25] === 'string' ? noteCopy.en[25] : null);
     if (noteText) el('p', noteText, links).className = 'payment-video-note';

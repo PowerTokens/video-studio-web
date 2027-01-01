@@ -579,6 +579,8 @@
       : t('credits_btn');
     $('billing-chip-text').textContent = txt;
     $('billing-chip').title = t('credits_btn');
+    if (typeof adaptInitialBudget === 'function') adaptInitialBudget();
+    if (typeof renderBudgetRecommendation === 'function') renderBudgetRecommendation();
     renderGenCost();
     if (typeof oc === 'number') show($('gen-signin'), false);
   }
@@ -1057,6 +1059,12 @@
 
   // ---------------- generate form ----------------
   var savedGenForm = A.store.get('gen_form', null);
+  function legacyInitialDefault(form) {
+    var model = form.model || M.DEFAULT_MODEL_ID;
+    var duration = Number(form.duration || 5);
+    var resolution = form.resolution || '720p';
+    return model === M.DEFAULT_MODEL_ID && duration === 5 && resolution === '720p';
+  }
   var allowDefaultPreset = savedGenForm === null;
   var gen = savedGenForm || {};
   var intended = A.store.get('intended_generate', null);
@@ -1068,6 +1076,7 @@
     resolution: gen.resolution || '720p',
     ratio: gen.ratio || '16:9',
     prompt: gen.prompt || '',
+    paramsSource: gen.paramsSource || ((!savedGenForm || legacyInitialDefault(gen)) ? 'default' : 'user'),
     v: 2
   };
   // Forms saved before v2 may hold a preset that was filled in automatically (older ones mixed languages).
@@ -1079,6 +1088,59 @@
 
   function saveGen() { savedGenForm = Object.assign({}, gen); A.store.set('gen_form', savedGenForm); if (A.store.get('intended_generate', null)) rememberIntendedGenerate(); }
   function rememberIntendedGenerate() { A.store.set('intended_generate', {at: Date.now(), form: Object.assign({}, gen)}); }
+
+  function budgetTier() {
+    var credits = oauthCredits();
+    return credits === null ? 'unknown' : credits < 100 ? 'below100' : credits < 155 ? 'trial' : 'standard';
+  }
+  function retainCompletedTrial(rec) {
+    if (!rec || rec.state !== 'done' || rec.compare_id || rec.model !== 'wan3.0-video' || rec.duration !== 2 || rec.resolution !== '480p') return;
+    if (A.store.get('retained_trial', null) === rec.local_id) return;
+    A.store.set('retained_trial', rec.local_id);
+    if (gen.paramsSource !== 'default') return;
+    gen.model = rec.model;
+    gen.duration = rec.duration;
+    gen.resolution = rec.resolution;
+    if (rec.ratio) gen.ratio = rec.ratio;
+    gen.paramsSource = 'completed';
+    saveGen();
+    renderGenModels();
+    renderGenParams();
+  }
+  function markParamsChosen() {
+    gen.paramsSource = 'user';
+    renderBudgetRecommendation();
+  }
+  function renderBudgetRecommendation() {
+    var note = $('gen-budget-note');
+    if (!note) return;
+    var signed = !!(O && O.isLoggedIn && O.isLoggedIn());
+    var showBelow100 = signed && budgetTier() === 'below100';
+    note.textContent = showBelow100 ? t('trial_below100') : '';
+    show(note, showBelow100);
+  }
+  function adaptInitialBudget() {
+    if (!gen) return;
+    var last = A.store.get('last_single', null);
+    if (last) retainCompletedTrial(A.getTask(last));
+    if (gen.paramsSource !== 'default') return;
+    var tier = budgetTier();
+    if (tier === 'unknown') return;
+    var trial = tier === 'trial';
+    var desiredModel = trial ? 'wan3.0-video' : M.DEFAULT_MODEL_ID;
+    var desiredDuration = trial ? 2 : 5;
+    var desiredResolution = trial ? '480p' : '720p';
+    if (gen.model === desiredModel && gen.duration === desiredDuration && gen.resolution === desiredResolution) return;
+    var m = M.getModel(desiredModel);
+    var snapped = M.snapParams(m, desiredDuration, desiredResolution, gen.ratio);
+    gen.model = desiredModel;
+    gen.duration = snapped.duration;
+    gen.resolution = snapped.resolution;
+    gen.ratio = snapped.ratio;
+    saveGen();
+    renderGenModels();
+    renderGenParams();
+  }
   var suggestedPackage = 5;
 
   // Shared model picker, summary and expandable details on every screen.
@@ -1101,9 +1163,9 @@
     full.innerHTML = '';
     full.appendChild(el('p', '', modelDesc(m)));
     var a1 = el('a', '', t('model_price_link'));
-    a1.href = M.priceSource(m, modelLang()); a1.target = '_blank'; a1.rel = 'noopener';
+    a1.href = buildPtOutbound(M.priceSource(m, modelLang()), 'web.model_price', { forceProduct: true }); a1.target = '_blank'; a1.rel = 'noopener';
     var a2 = el('a', '', t('model_docs_link'));
-    a2.href = M.docsUrl(m, modelLang()); a2.target = '_blank'; a2.rel = 'noopener';
+    a2.href = buildPtOutbound(M.docsUrl(m, modelLang()), 'web.model_docs', { forceProduct: true }); a2.target = '_blank'; a2.rel = 'noopener';
     full.appendChild(a1); full.appendChild(a2);
     show(full, !!openDetails.on);
     renderModelDetailsBtn();
@@ -1198,7 +1260,8 @@
     $('gen-current-params').textContent = parts.join(' · ');
   }
 
-  function selectGenModel(id) {
+  function selectGenModel(id, automatic) {
+    if (!automatic) markParamsChosen();
     gen.model = id;
     var m = M.getModel(id);
     var s = M.snapParams(m, gen.duration, gen.resolution, gen.ratio);
@@ -1251,6 +1314,7 @@
 
   /** Snap edited values to the model's limits (same rules as the desktop app) and show the 已按模型限制自动调整 notice. */
   function applyGenEdit(field, value) {
+    markParamsChosen();
     var m = M.getModel(gen.model);
     var d = gen.duration, r = gen.resolution, a = gen.ratio;
     if (field === 'duration') d = value;
@@ -1270,7 +1334,8 @@
       var c = M.estimateCost(gen.duration, gen.resolution, gen.model);
       var credits = M.estimateCreditsFromUsd(c.total);
       var costText = t('cost_estimate', localeNum(credits));
-      costEl.textContent = costText;
+      var signed = !!(O && O.isLoggedIn && O.isLoggedIn());
+      costEl.textContent = signed ? costText : t('trial_balance_pending');
       syncGenerateAvailability(credits);
     } catch (e) {
       costEl.textContent = t('cost_invalid');
@@ -1550,6 +1615,22 @@
   }
   function applyExample(id, target, btn, opts) {
     opts = opts || {};
+    if (target === 'gen') {
+      if (opts.userClick === true && window.VSAnalytics) window.VSAnalytics.notifyExampleClick('generate', id);
+      if (btn && btn.classList.contains('active')) {
+        if (typeof stopPresetPlayback === 'function') stopPresetPlayback();
+        previewPresetId = null;
+        setExampleActive('gen', null);
+        $('gen-preset-preview').hidden = true;
+        if ($('gen-preset-preview').dataset) $('gen-preset-preview').dataset.preset = '';
+        return;
+      }
+      setExampleActive('gen', btn);
+      previewPresetId = id;
+      showPresetPreview($('gen-preset-preview'), id);
+      if (!opts.skipScroll) scrollPreviewIntoView();
+      return;
+    }
     if (btn && btn.classList.contains('active')) { clearGenPrompt('example_deselect'); return; }
     if (opts.userClick === true && window.VSAnalytics) window.VSAnalytics.notifyExampleClick('generate', id);
     clearAiPlanReview();
@@ -1603,7 +1684,6 @@
     box.dataset.preset = id;
     box.innerHTML = '';
     var wrap = el('div', 'preset-sample');
-    wrap.appendChild(el('p', 'preset-sample-label', t('preset_sample_label')));
     var poster = el('img', 'preset-sample-video');
     poster.src = presetPoster(id);
     poster.width = id === 'locker' ? 1280 : 720;
@@ -1709,6 +1789,7 @@
   function fillGenerateFromPlan(plan) {
     if (!plan || !plan.prompt) return;
     var before = Object.assign({}, gen);
+    markParamsChosen();
     clearAiPlanReview();
     var promptEl = $('gen-prompt');
     if (promptEl) promptEl.value = plan.prompt;
@@ -1774,10 +1855,11 @@
     $('gen-prompt-clear').addEventListener('click', clearGenPrompt);
     prompt.value = gen.prompt;
     fitGenPrompt(prompt);
-    prompt.addEventListener('input', function () { if (window.VSAnalytics) window.VSAnalytics.notifyPromptEdited('generate'); gen.prompt = prompt.value; saveGen(); fitGenPrompt(prompt); if (previewPresetId && gen.prompt !== examplePrompt(previewPresetId)) { stopPresetPlayback(); previewPresetId = null; setExampleActive('gen', null); $('gen-preset-preview').hidden = true; $('gen-preset-preview').dataset.preset = ''; } });
+    prompt.addEventListener('input', function () { if (window.VSAnalytics) window.VSAnalytics.notifyPromptEdited('generate'); gen.prompt = prompt.value; saveGen(); fitGenPrompt(prompt); });
     $('gen-model').addEventListener('change', function (e) { selectGenModel(e.target.value); });
     $('gen-model-details').addEventListener('click', function () { openDetails.on = !openDetails.on; renderGenModels(); });
     $('gen-duration').addEventListener('input', function (e) {
+      markParamsChosen();
       var v = parseInt(e.target.value, 10);
       var m = M.getModel(gen.model);
       if (m.durations.indexOf(v) >= 0) { gen.duration = v; genNotice = ''; saveGen(); show($('gen-notice'), false); renderGenCost(); renderCurrent(); }
@@ -2379,7 +2461,7 @@
 
   var renderQueued = false;
   function scheduleRender(rec) {
-    if (rec) syncKeyBlockFromRec(rec);
+    if (rec) { retainCompletedTrial(rec); syncKeyBlockFromRec(rec); }
     if (rec && (rec.state === 'done' || rec.state === 'rejected')) refreshBalanceSoon();
     if (renderQueued) return;
     renderQueued = true;

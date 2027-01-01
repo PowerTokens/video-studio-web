@@ -14,15 +14,15 @@
 <link rel="icon" type="image/png" href="assets/logo-88.png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" sizes="180x180">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/style.css?v=20261215-generate-gate">
+<link rel="stylesheet" href="css/style.css?v=20270102-first-clip">
 <link rel="stylesheet" href="css/ui-preview.css?v=20261216-select-contrast">
-<link rel="preload" href="js/i18n.js?v=20261215-generate-gate" as="script">
+<link rel="preload" href="js/i18n.js?v=20270102-first-clip" as="script">
 <link rel="preload" href="js/models.js?v=20261211-happywan" as="script">
 <link rel="preload" href="js/api.js?v=20261203-errorcopy" as="script">
 <link rel="preload" href="js/utm.js?v=20261104-LoginGate" as="script">
 <link rel="preload" href="js/oauth.js?v=20261216-payment-status" as="script">
 <link rel="preload" href="js/chat-pilot.js?v=20261215-chat-lang" as="script">
-<link rel="preload" href="js/app.js?v=20261215-generate-gate" as="script">
+<link rel="preload" href="js/app.js?v=20270102-first-clip" as="script">
 </head>
 <body>
 <noscript><div class="mock-banner">本页需要启用 JavaScript 才能生成视频。Please enable JavaScript.</div></noscript>
@@ -105,7 +105,7 @@
   <section id="panel-generate" class="panel" role="tabpanel">
     <div class="heading">
       <h1 data-i18n="gen_title">生成视频</h1>
-      <p data-i18n="gen_desc">点预设直接开拍，或自己写描述；调整参数，生成带原生音效的视频。</p>
+      <p data-i18n="gen_desc">自己写描述，调整参数，生成带原生音效的视频。</p>
       <p id="chat-pilot-entry-wrap" class="chat-pilot-entry-wrap">
         <button type="button" id="chat-pilot-entry" class="btn btn-small chat-pilot-entry" hidden data-i18n="chat_entry_btn">试试对话出片（试点）</button>
       </p>
@@ -116,12 +116,13 @@
           <h3 class="card-title"><label for="gen-prompt" data-i18n="prompt_card">视频描述</label></h3>
           <div class="examples" id="gen-examples">
             <div class="examples-head">
-              <p class="examples-label" data-i18n="examples_label">试试预设</p>
-              <p class="examples-hint" data-i18n="examples_hint">点卡片填入示例提示词，并自动对齐时长 / 比例 / 分辨率。默认是更省积分的短片预设。</p>
+              <p class="examples-label" data-i18n="examples_label">示例视频</p>
+              <p class="examples-hint" data-i18n="examples_hint">点卡片只看已有的示例视频，不会填入描述。</p>
             </div>
             <div class="example-chips" id="gen-example-chips" role="group" aria-label="Examples"></div>
           </div>
           <div id="gen-preview-mobile"><section id="gen-preset-preview" class="card" hidden></section></div>
+          <p id="gen-budget-note" class="ai-plan-notice" role="status" hidden></p>
           <p id="ai-plan-notice" class="ai-plan-notice" role="status" hidden data-i18n="ai_plan_notice"></p>
           <div class="gen-prompt-field">
             <textarea id="gen-prompt" rows="10" data-i18n-ph="prompt_placeholder" placeholder="例如：清晨的海边咖啡馆，镜头缓缓推近一杯拿铁，窗外海浪声，柔和暖光。"></textarea>
@@ -188,11 +189,7 @@
           </div>
           <p id="gen-error" class="error" hidden></p>
         </section>
-      </div>
-
-      <div class="col-right">
-        <div class="col-right-stack">
-          <div class="gen-sticky-bar" id="gen-sticky-bar">
+        <div class="gen-sticky-bar" id="gen-sticky-bar">
             <div class="gen-sticky-inner">
               <div class="gen-bar-main">
                 <p id="gen-cost" class="muted small cost gen-cost-inline"></p>
@@ -205,6 +202,10 @@
               <aside id="gen-signin" class="gen-insufficient gen-gate" hidden role="status"><strong data-i18n="gen_signin_title">登录后即可生成</strong><p id="gen-signin-body" data-i18n="gen_signin_body"></p><button type="button" id="gen-signin-button" class="btn btn-accent" data-i18n="oauth_login">登录 PowerTokens</button></aside>
             </div>
           </div>
+      </div>
+
+      <div class="col-right">
+        <div class="col-right-stack">
           <div id="gen-preview-desktop"></div>
         </div>
       </div>
@@ -398,7 +399,7 @@
   <button type="button" id="gen-signin-dialog-button" class="btn btn-accent" data-i18n="oauth_login" autofocus>登录 PowerTokens</button>
 </dialog>
 
-<script src="js/i18n.js?v=20261215-generate-gate"></script>
+<script src="js/i18n.js?v=20270102-first-clip"></script>
 <!-- Language packs are loaded on demand by the catalog in i18n.js. -->
 <script src="js/analytics-config.js?v=20261211-reduce2"></script>
 <script src="js/analytics.js?v=20261216-payment-status"></script>
@@ -408,9 +409,9 @@
 <script src="js/oauth.js?v=20261216-payment-status"></script>
   <script src="js/payment-packages.js?v=20261113-packages2"></script>
   <script src="js/payment-copy.js?v=20261215-topupmax"></script>
-  <script src="js/payment.js?v=20261216-payment-diagnostics"></script>
+  <script src="js/payment.js?v=20270102-first-clip"></script>
 <script src="js/chat-pilot.js?v=20261215-chat-lang"></script>
-<script src="js/app.js?v=20261215-generate-gate"></script>
+<script src="js/app.js?v=20270102-first-clip"></script>
 <script src="js/pwa-install.js?v=20261209-batch1"></script>
 <script src="js/chat-layout.js?v=20261126-kbd"></script>
 </body>

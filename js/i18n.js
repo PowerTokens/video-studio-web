@@ -6,12 +6,12 @@
   'use strict';
   var STRINGS = {};
   var META = {
-    zh: { name: '中文', htmlLang: 'zh-CN', match: ['zh'], script: 'lang/zh.js?v=20261215-generate-gate' },
-    en: { name: 'English', htmlLang: 'en', match: ['en'], script: 'lang/en.js?v=20261215-generate-gate' },
-    es: { name: 'Español', htmlLang: 'es', match: ['es'], script: 'lang/es.js?v=20261215-generate-gate' },
-    pt: { name: 'Português', htmlLang: 'pt', match: ['pt'], script: 'lang/pt.js?v=20261215-generate-gate' },
-    ja: { name: '日本語', htmlLang: 'ja', match: ['ja'], script: 'lang/ja.js?v=20261215-generate-gate' },
-    ko: { name: '한국어', htmlLang: 'ko', match: ['ko'], script: 'lang/ko.js?v=20261215-generate-gate' }
+    zh: { name: '中文', htmlLang: 'zh-CN', match: ['zh'], script: 'lang/zh.js?v=20270102-first-clip' },
+    en: { name: 'English', htmlLang: 'en', match: ['en'], script: 'lang/en.js?v=20270102-first-clip' },
+    es: { name: 'Español', htmlLang: 'es', match: ['es'], script: 'lang/es.js?v=20270102-first-clip' },
+    pt: { name: 'Português', htmlLang: 'pt', match: ['pt'], script: 'lang/pt.js?v=20270102-first-clip' },
+    ja: { name: '日本語', htmlLang: 'ja', match: ['ja'], script: 'lang/ja.js?v=20270102-first-clip' },
+    ko: { name: '한국어', htmlLang: 'ko', match: ['ko'], script: 'lang/ko.js?v=20270102-first-clip' }
   };
   var ORDER = Object.keys(META);
   var pending = {};

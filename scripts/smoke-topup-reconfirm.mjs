@@ -41,7 +41,7 @@ assert.deepEqual({en:copy.en[23],zh:copy.zh[23],es:copy.es[23],pt:copy.pt[23],ja
 assert.equal(copy.zh[26],'还差约 {n} 积分');assert.equal(copy.en[26],'About {n} more credits needed');
 assert.equal(copy.zh[25],'视频条数按 5 秒短视频估算');assert.equal(copy.en[25],'Video counts assume 5-second clips');
 assert.equal(nodes.some(n=>n.href==='mailto:service@powertokens.ai'),false);
-assert.equal(nodes.filter(n=>n.className==='payment-links').every(n=>n.children.some(ch=>ch.textContent==='History / invoices'&&ch.href==='https://powertokens.ai/billing')),true);
+assert.equal(nodes.filter(n=>n.className==='payment-links').every(n=>n.children.some(ch=>ch.textContent==='History / invoices'&&ch.href==='https://powertokens.ai/billing?utm_source=videostudio&utm_medium=web&utm_campaign=video-studio&utm_content=web.billing')),true);
 assert.deepEqual(nodes.filter(n=>n.className==='payment-video-estimate').slice(0,3).map(n=>n.textContent),['Up to 32 videos','Up to 129 videos','Up to 322 videos']);
 for (const file of ['../index.html','../download.html','../js/payment.js']) assert.equal(fs.readFileSync(new URL(file, import.meta.url),'utf8').includes('mailto:service@powertokens.ai'), false, file);
 console.log('smoke-topup-reconfirm: ok (offline DOM, intent, AUTH and header)');

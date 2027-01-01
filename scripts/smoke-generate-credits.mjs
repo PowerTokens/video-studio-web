@@ -13,7 +13,7 @@ ctx.syncGenerateAvailability(500);assert.equal(node('gen-submit').disabled,false
 have=1000;ctx.syncGenerateAvailability(500);assert.equal(node('gen-submit').disabled,false);assert.equal(node('gen-insufficient').hidden,true);assert.equal(events,0);
 have=null;ctx.syncGenerateAvailability(500);assert.equal(node('gen-submit').disabled,false);ctx.syncGenerateAvailability(null);assert.equal(node('gen-submit').disabled,false);
 vm.runInContext(fn('clearGenPrompt'),ctx);node('gen-prompt').value=ctx.gen.prompt;ctx.clearGenPrompt();assert.equal(saved.prompt,'');assert.equal(node('gen-preset-preview').hidden,true);assert.equal(ctx.allowDefaultPreset,false);
-vm.runInContext(fn('applyExample'),ctx);ctx.applyExample('shopping','gen',{classList:{contains:()=>true}});assert.equal(saved.prompt,'');assert.equal(events,0);
+ctx.showPresetPreview=(box,id)=>{box.hidden=false;box.dataset={preset:id};};ctx.scrollPreviewIntoView=()=>{};vm.runInContext(fn('applyExample'),ctx);ctx.applyExample('shopping','gen',{classList:{contains:()=>false}});assert.equal(saved.prompt,'');assert.equal(node('gen-prompt').value,'');assert.equal(node('gen-preset-preview').hidden,false);ctx.applyExample('shopping','gen',{classList:{contains:()=>true}});assert.equal(saved.prompt,'');assert.equal(node('gen-preset-preview').hidden,true);assert.equal(events,0);
 ctx.EXAMPLE_IDS=['shopping'];ctx.document={querySelector:()=>({})};ctx.examplePrompt=()=>'';
 vm.runInContext(fn('maybeDefaultGenPreset'),ctx);
 let applied=0;ctx.applyExample=()=>applied++;ctx.gen={prompt:''};ctx.allowDefaultPreset=false;ctx.maybeDefaultGenPreset();assert.equal(applied,0);ctx.allowDefaultPreset=true;ctx.maybeDefaultGenPreset();assert.equal(applied,0,'empty prompt stays empty (placeholder + preset chips)');
