@@ -37,13 +37,17 @@
     'dreamina-seedance-2-0-260128',
     'dreamina-seedance-2-0-fast-260128',
     'dreamina-seedance-2-0-mini-260615',
-    'dreamina-seedance-2-5-260628'
+    'dreamina-seedance-2-5-260628',
+    'dreamina-seedance-2-6-261215',
+    'dreamina-seedance-2-6-flash-261215'
   ];
   var SEEDANCE_SIZE = {
     'dreamina-seedance-2-0-260128': /^(480p|720p|1080p|4k)$/,
     'dreamina-seedance-2-0-fast-260128': /^(480p|720p)$/,
     'dreamina-seedance-2-0-mini-260615': /^(480p|720p)$/,
-    'dreamina-seedance-2-5-260628': /^(480p|720p|1080p)$/
+    'dreamina-seedance-2-5-260628': /^(480p|720p|1080p)$/,
+    'dreamina-seedance-2-6-261215': /^(720p|1080p|4k)$/,
+    'dreamina-seedance-2-6-flash-261215': /^(480p|720p|1080p)$/
   };
 
   function validate(path, b) {
@@ -78,6 +82,15 @@
       if (typeof b.duration !== 'number') return 'vidu duration';
       return '';
     }
+    if (path === '/kling/text-to-video' || path === '/kling/image-to-video') {
+      var ks = b.settings || {};
+      if (b.model_name !== 'kling-4.5-preview' || !Number.isInteger(ks.duration) || ks.duration < 3 || ks.duration > 45 || ['480p', '1080p'].indexOf(ks.resolution) < 0) return 'kling 4.5 body shape';
+      if (path === '/kling/image-to-video') {
+        if (!Array.isArray(b.contents) || !b.contents.length || b.contents[0].type !== 'prompt' || !b.contents[0].text || !b.contents.some(function (x) { return x.type === 'first_frame' && x.url; })) return 'kling 4.5 image body';
+        if (ks.aspect_ratio) return 'kling 4.5 i2v must not send aspect_ratio';
+      } else if (!b.prompt || !ks.aspect_ratio) return 'kling 4.5 t2v needs prompt and aspect_ratio';
+      return '';
+    }
     if (path.indexOf('/kling/v1/videos/') === 0) {
       if (b.model_name !== 'kling-v3' || !/^\d+$/.test(b.duration) || ['std', 'pro', '4k'].indexOf(b.mode) < 0 || b.sound !== 'on') return 'kling body shape';
       if (/image2video$/.test(path)) {
@@ -91,6 +104,10 @@
 
   function promptOf(b) {
     if (typeof b.prompt === 'string') return b.prompt;
+    if (Array.isArray(b.contents)) {
+      var kp = b.contents.filter(function (m) { return m.type === 'prompt'; })[0];
+      if (kp) return kp.text || '';
+    }
     var t = (b.media || []).filter(function (m) { return m.type === 'text'; })[0];
     if (t) return t.text;
     var c = (b.content || []).filter(function (m) { return m.type === 'text'; })[0];
@@ -200,17 +217,19 @@
         var vidu = path.indexOf('/vidu/') === 0;
         s.tasks[id] = { created: Date.now(), kling: kling, h3: h3, vidu: vidu, prompt: prompt, model: body.model || body.model_name };
         save(s);
+        if (kling && body.model_name === 'kling-4.5-preview') return json(200, { code: 0, message: 'SUCCEED', request_id: 'mock', data: { id: id, status: 'submitted' } });
         if (kling) return json(200, { code: 0, message: 'SUCCEED', request_id: 'mock', data: { task_id: id, task_status: 'submitted' } });
         if (h3) return json(200, { task_id: id });
         if (vidu) return json(200, { task_id: id, state: 'created', model: body.model });
         return json(200, { id: id, object: 'video', model: body.model, status: 'queued', progress: 0, created_at: Math.floor(Date.now() / 1000) });
       }
       // GET
+      var k45q = path.indexOf('/kling/tasks?task_ids=') === 0 ? path.slice('/kling/tasks?task_ids='.length) : '';
       var content = /\/v1\/videos\/([^/]+)\/content$/.exec(path);
       var h3q = /\/minimax\/v2\/query\/video_generation\/([^/]+)$/.exec(path);
       var viduq = /\/vidu\/ent\/v2\/tasks\/([^/]+)\/creations$/.exec(path);
       var m = /\/([^/]+)$/.exec(path);
-      var tid = content ? content[1] : (h3q ? h3q[1] : (viduq ? viduq[1] : (m ? m[1] : '')));
+      var tid = k45q ? k45q : content ? content[1] : (h3q ? h3q[1] : (viduq ? viduq[1] : (m ? m[1] : '')));
       var task = s.tasks[tid];
       if (!task) return json(404, { error: { message: 'task not found' } });
       if (content) {
@@ -225,6 +244,11 @@
       else if (task.prompt.indexOf('#fail') >= 0) { status = 'failed'; progress = 100; }
       else { status = 'succeeded'; progress = 100; }
       var videoUrl = CDN + (task.prompt.indexOf('#nocors') >= 0 ? 'nocors/' : '') + tid + '.mp4?Expires=1&Signature=x';
+      if (task.kling && task.model === 'kling-4.5-preview') {
+        var k45task = { id: tid, status: { queued: 'submitted', in_progress: 'processing', succeeded: 'succeeded', failed: 'failed' }[status], message: status === 'failed' ? 'mock: content check failed' : '' };
+        if (status === 'succeeded') k45task.outputs = [{ type: 'video', id: 'v1', url: videoUrl, duration: '5' }];
+        return json(200, { code: 0, message: 'SUCCEED', data: [k45task] });
+      }
       if (task.kling) {
         var ks = { queued: 'submitted', in_progress: 'processing', succeeded: 'succeed', failed: 'failed' }[status];
         var data = { task_id: tid, task_status: ks, task_status_msg: status === 'failed' ? 'mock: content check failed' : '' };

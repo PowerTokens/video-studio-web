@@ -2570,7 +2570,7 @@
 
   if (A && A.MOCK) {
     var s = document.createElement('script');
-    s.src = 'mock/mock.js?v=20261021-Seedance20';
+    s.src = 'mock/mock.js?v=20270102-new-models';
     s.onload = boot;
     s.onerror = boot;
     document.head.appendChild(s);
