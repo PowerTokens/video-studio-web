@@ -303,6 +303,12 @@ VSI18n.register('zh', {
   model_desc_seedance_20_mini: "Seedance 2.0 Mini 侧重更低成本与更快出片，适合大批量内容：支持文生、图生与多模态参考，带原生音频。时长 4–15 秒，最高 720p（不支持 1080p）。",
   model_desc_seedance_25: "Seedance 2.5 面向更长叙事与原生音频同步，最长 30 秒，支持 480p–1080p。文生、图生与多模态参考可用于保持场景与角色一致性。",
   model_desc_kling_v3: "Kling v3 支持文生视频与图生视频（首帧 / 尾帧），可选原生音频。时长 3–15 秒；可选 720p、1080p 或 4K 模式，需要更高输出分辨率时选用。",
+  model_desc_seedance_26: "Seedance 2.6 旗舰模型，支持文生视频、图生视频（首帧 / 首尾帧）与多模态参考，可选同步音频。时长 4–30 秒，支持 720p、1080p 与 4K（不支持 480p）；图生视频的画面比例跟随首帧。",
+  model_desc_seedance_26_flash: "Seedance 2.6 Flash 成本更低，适合高频批量创作，支持文生视频、图生视频（首帧 / 首尾帧）与多模态参考，可选同步音频。时长 4–30 秒，支持 480p、720p 与 1080p（不支持 4K）；图生视频的画面比例跟随首帧。",
+  model_desc_kling_45_preview: "Kling 4.5 Preview 支持文生视频与图生视频（首帧 / 首尾帧），带原生音频。时长 3–45 秒，支持 480p 草稿与 1080p（不支持 720p）；生成时需要填写视频描述。",
+  kling45_720_notice: "Kling 4.5 Preview 不支持 720p，已改为 480p",
+  kling45_need_prompt: "Kling 4.5 Preview 需要填写视频描述，使用图片生成时也请填写。",
+  kling45_need_first_frame: "Kling 4.5 Preview 图生视频需要首帧，不能只使用尾帧。",
   // Beginner preset cards + how-to (keep in sync with index.html data-i18n keys)
   examples_label: "示例视频",
   examples_hint: "点卡片只看已有的示例视频，不会填入描述。",

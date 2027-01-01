@@ -298,6 +298,12 @@ VSI18n.register('en', {
   model_desc_seedance_20_mini: "Seedance 2.0 Mini prioritizes lower cost and faster turnaround for high-volume clips: text-to-video, image-to-video, and multimodal reference, with native audio. Clips are 4–15 seconds and top out at 720p (no 1080p).",
   model_desc_seedance_25: "Seedance 2.5 targets longer storytelling with native audio sync, up to 30 seconds and 480p–1080p. Supports text-to-video, image-to-video, and multimodal references for scene and character consistency.",
   model_desc_kling_v3: "Kling v3 offers text-to-video and image-to-video (first / last frame) with optional native audio. Duration 3–15 seconds; choose 720p, 1080p, or 4K mode when you need higher output resolution.",
+  model_desc_seedance_26: "Seedance 2.6 is the flagship model for text-to-video, image-to-video (first / first-last frame), and multimodal reference, with optional synchronized audio. Clips are 4–30 seconds at 720p, 1080p, or 4K (no 480p); image-to-video follows the first frame's aspect ratio.",
+  model_desc_seedance_26_flash: "Seedance 2.6 Flash is a lower-cost option for frequent batch creation: text-to-video, image-to-video (first / first-last frame), and multimodal reference, with optional synchronized audio. Clips are 4–30 seconds at 480p, 720p, or 1080p (no 4K); image-to-video follows the first frame's aspect ratio.",
+  model_desc_kling_45_preview: "Kling 4.5 Preview offers text-to-video and image-to-video (first / first-last frame) with native audio. Clips are 3–45 seconds at 480p (draft) or 1080p (no 720p); a text prompt is required.",
+  kling45_720_notice: "Kling 4.5 Preview does not support 720p; changed to 480p",
+  kling45_need_prompt: "Kling 4.5 Preview requires a text prompt, including when generating from an image.",
+  kling45_need_first_frame: "Kling 4.5 Preview image-to-video requires a first frame; a last frame alone is not supported.",
   // Beginner preset cards + how-to (keep in sync with index.html data-i18n keys)
   examples_label: "Example videos",
   examples_hint: "Tap a card to watch the existing sample. It does not fill the description.",

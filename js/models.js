@@ -161,6 +161,60 @@
       list_price_usd_per_second: { '480p': 0.105, '720p': 0.232, '1080p': 0.569 },
       _docs: 'byteplus/dreamina-seedance-2-5-text-to-video'
     }),
+    'dreamina-seedance-2-6-261215': spec({
+      id: 'dreamina-seedance-2-6-261215',
+      display_name: 'Seedance 2.6',
+      display_name_zh: 'Seedance 2.6',
+      short_name: 'seedance-26',
+      description_en: "Seedance 2.6 is the flagship model for text-to-video, image-to-video (first / first-last frame), and multimodal reference, with optional synchronized audio. Clips are 4–30 seconds at 720p, 1080p, or 4K (no 480p); image-to-video follows the first frame's aspect ratio.",
+      description_zh: "Seedance 2.6 旗舰模型，支持文生视频、图生视频（首帧 / 首尾帧）与多模态参考，可选同步音频。时长 4–30 秒，支持 720p、1080p 与 4K（不支持 480p）；图生视频的画面比例跟随首帧。",
+      family: 'seedance',
+      durations: range(4, 30),
+      resolutions: ['720p', '1080p', '4k'],
+      ratios: SEEDANCE_RATIOS,
+      list_price_usd_per_second: { '720p': 0.253, '1080p': 0.623, '4k': 1.011 },
+      frame_ratio_adaptive: true,
+      supports_seed: false,
+      price_checked_date: '2027-01-02',
+      _docs: 'byteplus/dreamina-seedance-2-6-text-to-video'
+    }),
+    'dreamina-seedance-2-6-flash-261215': spec({
+      id: 'dreamina-seedance-2-6-flash-261215',
+      display_name: 'Seedance 2.6 Flash',
+      display_name_zh: 'Seedance 2.6 Flash',
+      short_name: 'seedance-26-flash',
+      description_en: "Seedance 2.6 Flash is a lower-cost option for frequent batch creation: text-to-video, image-to-video (first / first-last frame), and multimodal reference, with optional synchronized audio. Clips are 4–30 seconds at 480p, 720p, or 1080p (no 4K); image-to-video follows the first frame's aspect ratio.",
+      description_zh: "Seedance 2.6 Flash 成本更低，适合高频批量创作，支持文生视频、图生视频（首帧 / 首尾帧）与多模态参考，可选同步音频。时长 4–30 秒，支持 480p、720p 与 1080p（不支持 4K）；图生视频的画面比例跟随首帧。",
+      family: 'seedance',
+      durations: range(4, 30),
+      resolutions: ['480p', '720p', '1080p'],
+      ratios: SEEDANCE_RATIOS,
+      list_price_usd_per_second: { '480p': 0.051, '720p': 0.102, '1080p': 0.205 },
+      frame_ratio_adaptive: true,
+      supports_seed: false,
+      price_checked_date: '2027-01-02',
+      _docs: 'byteplus/dreamina-seedance-2-6-flash-text-to-video'
+    }),
+    'kling-4.5-preview': spec({
+      id: 'kling-4.5-preview',
+      display_name: 'Kling 4.5 Preview',
+      display_name_zh: 'Kling 4.5 Preview',
+      short_name: 'kling-45-preview',
+      description_en: "Kling 4.5 Preview offers text-to-video and image-to-video (first / first-last frame) with native audio. Clips are 3–45 seconds at 480p (draft) or 1080p (no 720p); a text prompt is required.",
+      description_zh: "Kling 4.5 Preview 支持文生视频与图生视频（首帧 / 首尾帧），带原生音频。时长 3–45 秒，支持 480p 草稿与 1080p（不支持 720p）；生成时需要填写视频描述。",
+      family: 'kling',
+      kling_api: 'v4',
+      durations: range(3, 45),
+      resolutions: ['480p', '1080p'],
+      ratios: SEEDANCE_RATIOS,
+      list_price_usd_per_second: { '480p': 0.066, '1080p': 0.246 },
+      default_resolution: '480p',
+      supports_seed: false,
+      submit_path: '/kling/text-to-video',
+      poll_kind: 'kling_tasks',
+      price_checked_date: '2027-01-02',
+      _docs: 'kling/kling-4.5-preview-text2video'
+    }),
     'MiniMax-H3': spec({
       id: 'MiniMax-H3',
       display_name: 'MiniMax H3',
@@ -245,10 +299,13 @@
     'dreamina-seedance-2-0-260128',
     'dreamina-seedance-2-0-fast-260128',
     'dreamina-seedance-2-5-260628',
+    'dreamina-seedance-2-6-261215',
+    'dreamina-seedance-2-6-flash-261215',
     'MiniMax-H3',
     'MiniMax-Hailuo-2.3',
     'viduq4-preview',
-    'kling-v3'
+    'kling-v3',
+    'kling-4.5-preview'
   ];
 
   var RES_RANK = { '480p': 480, '540p': 540, '720p': 720, '768p': 768, '1080p': 1080, '2k': 1440, '4k': 2160 };
@@ -426,6 +483,25 @@
     if (!changes || !changes.length) return '';
     var zh = lang === 'zh';
     var name = label(m, lang);
+    if (m.id === 'kling-4.5-preview') {
+      var k45 = changes.filter(function (c) {
+        return c[0] === 'resolution' && normalizeResolution(c[1]) === '720p' && c[2] === '480p';
+      });
+      if (k45.length) {
+        var notices = {
+          "zh": "Kling 4.5 Preview 不支持 720p，已改为 480p",
+          "en": "Kling 4.5 Preview does not support 720p; changed to 480p",
+          "es": "Kling 4.5 Preview no admite 720p; se cambió a 480p",
+          "pt": "O Kling 4.5 Preview não oferece suporte a 720p; alterado para 480p",
+          "ja": "Kling 4.5 Preview は 720p に対応していないため、480p に変更しました",
+          "ko": "Kling 4.5 Preview는 720p를 지원하지 않아 480p로 변경되었습니다"
+          };
+          var notice = notices.hasOwnProperty(lang) ? notices[lang] : notices.en;
+          var remaining = changes.filter(function (c) { return c !== k45[0]; });
+          if (!remaining.length) return notice;
+          return notice + (zh || lang === 'ja' ? '。' : '. ') + formatAdjustNotice(m, remaining, lang === 'zh' ? 'zh' : 'en');
+        };
+    }
     var phrases = changes.map(function (c) {
       if (c[0] === 'duration') return durationLimitPhrase(m, c[1], zh);
       if (c[0] === 'resolution') return resolutionLimitPhrase(m, c[1], c[2], zh);
@@ -463,7 +539,7 @@
   function rangeText(m) {
     var lo = m.durations[0], hi = m.durations[m.durations.length - 1];
     var res = m.resolutions.map(function (r) { return (r === '4k' || r === '2k') ? r.toUpperCase() : r; });
-    return { seconds: lo + '–' + hi, resolutions: res.length > 1 ? res[0] + '–' + res[res.length - 1] : res[0] };
+    return { seconds: lo + '–' + hi, resolutions: m.id === 'kling-4.5-preview' ? res.join(' / ') : (res.length > 1 ? res[0] + '–' + res[res.length - 1] : res[0]) };
   }
 
   // ---- request builders (same shapes as models.build_*_request) ----
@@ -540,13 +616,15 @@
       var items = [];
       if (prompt.trim()) items.push({ type: 'text', text: prompt.trim() });
       media.forEach(function (x) { items.push({ type: x.type, url: x.url }); });
+      var seedanceRatio = ra;
+      if (m.frame_ratio_adaptive && media.some(function (x) { return x.type === 'first_frame' || x.type === 'last_frame'; })) seedanceRatio = 'adaptive';
       return {
         body: {
           model: m.id,
           media: items,
           seconds: String(d),
           size: r.toLowerCase(),
-          ratio: ra,
+          ratio: seedanceRatio,
           generate_audio: true,
           watermark: false
         },
@@ -609,6 +687,29 @@
       vbody.aspect_ratio = ra;
       return { body: vbody, submitPath: '/vidu/ent/v2/reference2video', pollKind: 'vidu' };
     }
+    // Kling 4.5 Preview uses the /kling/... endpoints and /kling/tasks polling.
+    if (m.family === 'kling' && m.kling_api === 'v4') {
+      if (!prompt.trim()) throw codeError('kling45_need_prompt');
+      if (!media.length) {
+        return {
+          body: { model_name: m.id, prompt: prompt.trim(), settings: { duration: d, resolution: r, aspect_ratio: ra } },
+          submitPath: '/kling/text-to-video', pollKind: 'kling_tasks'
+        };
+      }
+      var k45First = null, k45Last = null;
+      media.forEach(function (x) {
+        if (x.type === 'first_frame' && !k45First) k45First = x;
+        else if (x.type === 'last_frame' && !k45Last) k45Last = x;
+        else throw codeError('media_type_invalid');
+      });
+      if (!k45First) throw codeError('kling45_need_first_frame');
+      var k45Contents = [{ type: 'prompt', text: prompt.trim() }, { type: 'first_frame', url: stripDataUrl(k45First.url) }];
+      if (k45Last) k45Contents.push({ type: 'last_frame', url: stripDataUrl(k45Last.url) });
+      return {
+        body: { model_name: m.id, contents: k45Contents, settings: { duration: d, resolution: r } },
+        submitPath: '/kling/image-to-video', pollKind: 'kling_tasks'
+      };
+    }
     // kling
     var mode = m.kling_mode_map[r];
     if (!mode) throw codeError('resolution_not_allowed');
@@ -636,18 +737,20 @@
   function pollPath(taskId, pollKind) {
     if (!/^[A-Za-z0-9_-]{1,200}$/.test(String(taskId || ''))) throw codeError('task_id_invalid');
     if (pollKind === 'kling_t2v') return '/kling/v1/videos/text2video/' + taskId;
+    if (pollKind === 'kling_tasks') return '/kling/tasks?task_ids=' + taskId;
     if (pollKind === 'kling_i2v') return '/kling/v1/videos/image2video/' + taskId;
     if (pollKind === 'h3') return '/minimax/v2/query/video_generation/' + taskId;
     if (pollKind === 'vidu') return '/vidu/ent/v2/tasks/' + taskId + '/creations';
     return '/v1/videos/' + taskId;
   }
 
-  function extractTaskId(body, family) {
+  function extractTaskId(body, family, pollKind) {
     body = body && typeof body === 'object' ? body : {};
     var id;
     if (family === 'kling') {
       var data = body.data && typeof body.data === 'object' && !Array.isArray(body.data) ? body.data : {};
       id = data.task_id || body.task_id || body.id;
+      if (pollKind === 'kling_tasks') id = data.id != null ? String(data.id) : id;
     } else if (family === 'h3') {
       var output = body.output && typeof body.output === 'object' && !Array.isArray(body.output) ? body.output : {};
       id = body.task_id || output.task_id || body.id;
@@ -663,7 +766,25 @@
   function isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
 
   /** Returns {status, progress, url} like models.normalize_status. */
-  function normalizeStatus(body, family) {
+  function normalizeStatus(body, family, pollKind, taskId) {
+    if (pollKind === 'kling_tasks') {
+      body = isObj(body) ? body : {};
+      var list = Array.isArray(body.data) ? body.data : [];
+      var task = null;
+      list.some(function (item) {
+        if (isObj(item) && (taskId == null || String(item.id) === String(taskId))) { task = item; return true; }
+        return false;
+      });
+      if (!task) return { status: '', progress: null, url: '', message: String(body.message || '') };
+      var k45url = '';
+      (Array.isArray(task.outputs) ? task.outputs : []).some(function (o) {
+        if (isObj(o) && o.type === 'video' && typeof o.url === 'string' && o.url.indexOf('https://') === 0) { k45url = o.url; return true; }
+        return false;
+      });
+      var k45status = String(task.status || '').trim().toLowerCase();
+      if (k45status === 'submitted') k45status = 'queued';
+      return { status: k45status, progress: null, url: k45url, message: String(task.message || '') };
+    }
     body = isObj(body) ? body : {};
     if (family === 'kling') {
       var data = isObj(body.data) ? body.data : body;

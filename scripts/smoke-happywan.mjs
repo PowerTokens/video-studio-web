@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const ctx=vm.createContext({URL});vm.runInContext(readFileSync('js/models.js','utf8'),ctx);const M=ctx.VSModels;
-assert.equal(M.listModels().length,12);
-assert.equal(new Set(M.MODEL_ORDER).size,12);
+assert.equal(M.listModels().length,15);
+assert.equal(new Set(M.MODEL_ORDER).size,15);
 for(const [id,rates] of [['happywan',[50,100,200]],['happywan-prime',[68,140,280]]]){
  const m=M.getModel(id);assert.equal(m.family,'wan');assert.equal(m.durations.length,44);
  for(const [i,res] of ['480p','720p','1080p'].entries())for(let duration=2;duration<=45;duration++){

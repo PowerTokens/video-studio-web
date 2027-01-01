@@ -494,7 +494,7 @@
     var tries = 0;
     function attempt() {
       return api('POST', built.submitPath, key, built.body, 120000).then(function (r) {
-        var taskId = M.extractTaskId(r.body, rec.family);
+        var taskId = M.extractTaskId(r.body, rec.family, rec.poll_kind);
         if (taskId && /^[A-Za-z0-9_-]{1,200}$/.test(taskId)) {
           var saved = update(rec.local_id, { task_id: taskId, state: 'queued', error: '', error_detail: '' });
           ledgerAdd(saved);
@@ -568,7 +568,7 @@
       api('GET', path, key, undefined, 30000).then(function (r) {
         if (ctl.stop) return;
         var family = rec.family;
-        var ns = M.normalizeStatus(r.body, family);
+        var ns = M.normalizeStatus(r.body, family, rec.poll_kind, rec.task_id);
         var klingErr = family === 'kling' && typeof r.body.code === 'number' && r.body.code !== 0 && !ns.status;
         var failed = r.networkError || r.code !== 200 || !ns.status || klingErr;
         var delay = interval;

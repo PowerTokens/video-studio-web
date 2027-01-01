@@ -1208,10 +1208,10 @@
     host.appendChild(toggle);
     var panel = el('div', 'more-models-panel'); panel.id = 'more-models-panel'; panel.hidden = !moreModelsOpen;
     var groups = [
-      ['Seedance', ['dreamina-seedance-2-0-fast-260128', 'dreamina-seedance-2-0-260128', 'dreamina-seedance-2-5-260628']],
+      ['Seedance', ['dreamina-seedance-2-0-fast-260128', 'dreamina-seedance-2-0-260128', 'dreamina-seedance-2-5-260628', 'dreamina-seedance-2-6-261215', 'dreamina-seedance-2-6-flash-261215']],
       ['Wan / HappyWan', ['wan3.0-video-prime', 'happywan-prime']],
       ['MiniMax / Hailuo', ['MiniMax-H3', 'MiniMax-Hailuo-2.3']],
-      ['Vidu', ['viduq4-preview']], ['Kling', ['kling-v3']]
+      ['Vidu', ['viduq4-preview']], ['Kling', ['kling-v3', 'kling-4.5-preview']]
     ];
     groups.forEach(function (group) {
       var section = el('section', 'model-brand'); section.appendChild(el('h4', 'model-group-label', group[0]));
@@ -1309,7 +1309,7 @@
     fillSelect($('gen-ratio'), m.ratios, gen.ratio);
     var n = $('gen-notice');
     if (genNotice && genNotice.model === gen.model) {
-      n.textContent = M.formatAdjustNotice(m, genNotice.changes, modelLang());
+      n.textContent = M.formatAdjustNotice(m, genNotice.changes, m.id === 'kling-4.5-preview' ? lang : modelLang());
       show(n, true);
     } else show(n, false);
     renderFirstFrameCard();
@@ -1969,7 +1969,8 @@
       media_url_invalid: 'media_url_invalid', need_prompt_or_media: 'need_prompt',
       duration_not_allowed: 'cost_invalid', resolution_not_allowed: 'cost_invalid', ratio_not_allowed: 'cost_invalid', duration_int: 'cost_invalid',
       vidu_need_image: 'vidu_need_image', vidu_media_limited: 'vidu_media_limited',
-      hailuo_1080_only_6s: 'hailuo_1080_only_6s', model_t2v_only: 'model_t2v_only'
+      hailuo_1080_only_6s: 'hailuo_1080_only_6s', model_t2v_only: 'model_t2v_only',
+      kling45_need_prompt: 'kling45_need_prompt', kling45_need_first_frame: 'kling45_need_first_frame'
     };
     return t(map[code] || 'cost_invalid');
   }
@@ -2372,7 +2373,9 @@
     sel.innerHTML = '';
     var opts = [];
     M.listModels().forEach(function (m) {
-      if (m.family === 'kling') {
+      if (m.family === 'kling' && m.poll_kind === 'kling_tasks') {
+        opts.push([m.id + '|kling_tasks', M.label(m, modelLang()), M.discountPercent(m)]);
+      } else if (m.family === 'kling') {
         opts.push([m.id + '|kling_t2v', t('manual_kling_t2v'), 0]);
         opts.push([m.id + '|kling_i2v', t('manual_kling_i2v'), 0]);
       } else opts.push([m.id + '|unified', M.label(m, modelLang()), M.discountPercent(m)]);
